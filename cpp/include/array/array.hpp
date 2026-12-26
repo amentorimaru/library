@@ -28,7 +28,7 @@
 // - exclusive_products(a, op, e)  res[i] = a[0] op … op a[i-1] op a[i+1] op … op a[n-1]（op は結合的、e は単位元）。
 //   順序を保つので非可換でもよい。O(n)
 // - stable_rank(a, comp = less)  comp の順で、同点は添字順にした 0 始まりの重複しない順位。O(n log n)
-// 型の既定（guide/types.md）: Compress の T を省略すると long long（列から作るときは要素型を推論）。
+// 型の既定: Compress の T を省略すると long long（列から作るときは要素型を推論）。
 
 #include <algorithm>
 #include <cassert>
@@ -42,30 +42,38 @@
 
 namespace amentorimaru {
 
+/// v を昇順に並べて重複を除く。O(n log n)
 template <typename T>
 void sort_unique(std::vector<T>& v) {
   std::sort(v.begin(), v.end());
   v.erase(std::unique(v.begin(), v.end()), v.end());
 }
 
+/// 座標圧縮（異なる値を昇順に持ち、値と順位を相互変換する）
 template <typename T = long long>
 struct Compress {
   std::vector<T> xs;
 
   Compress() = default;
+  /// 列 v から作る。O(n log n)
   explicit Compress(std::vector<T> v) : xs(std::move(v)) { sort_unique(xs); }
 
+  /// 値の種類数を返す。O(1)
   int size() const { return static_cast<int>(xs.size()); }
+  /// x 未満の値の種類数を返す。O(log n)
   int lower(const T& x) const { return static_cast<int>(std::lower_bound(xs.begin(), xs.end(), x) - xs.begin()); }
+  /// x（v に含まれること）の順位を返す。O(log n)
   int index(const T& x) const {
     int i = lower(x);
     assert(i < size() && !(x < xs[static_cast<std::size_t>(i)]));
     return i;
   }
+  /// 順位 i の元の値を返す。O(1)
   const T& operator[](int i) const {
     assert(0 <= i && i < size());
     return xs[static_cast<std::size_t>(i)];
   }
+  /// w の各要素を順位に置き換えた列を返す。O(|w| log n)
   std::vector<int> compress(const std::vector<T>& w) const {
     std::vector<int> r(w.size());
     for (std::size_t i = 0; i < w.size(); i++) r[i] = index(w[i]);
@@ -73,6 +81,7 @@ struct Compress {
   }
 };
 
+/// comp で安定に並べたときの添字列を返す。O(n log n)
 template <typename T, typename Comp = std::less<T>>
 std::vector<int> argsort(const std::vector<T>& v, Comp comp = Comp()) {
   std::vector<int> id(v.size());
@@ -83,6 +92,7 @@ std::vector<int> argsort(const std::vector<T>& v, Comp comp = Comp()) {
   return id;
 }
 
+/// 逆順列 q（q[p[i]] = i）を返す。O(n)
 inline std::vector<int> inverse_permutation(const std::vector<int>& p) {
   const int n = static_cast<int>(p.size());
   std::vector<int> q(p.size(), -1);
@@ -94,6 +104,7 @@ inline std::vector<int> inverse_permutation(const std::vector<int>& p) {
   return q;
 }
 
+/// 転倒数（i < j かつ v[i] > v[j] の組数）を返す。O(n log n)
 template <typename T>
 long long inversion_count(const std::vector<T>& v) {
   Compress<T> c(v);
@@ -111,6 +122,7 @@ long long inversion_count(const std::vector<T>& v) {
   return res;
 }
 
+/// 連続する同じ値を (値, 長さ) にまとめる。O(n)
 template <typename C>
 std::vector<std::pair<typename C::value_type, long long>> run_length(const C& v) {
   std::vector<std::pair<typename C::value_type, long long>> r;
@@ -124,6 +136,7 @@ std::vector<std::pair<typename C::value_type, long long>> run_length(const C& v)
   return r;
 }
 
+/// run_length の結果を元の列に戻す（C = std::string で文字列）。O(出力長)
 template <typename C = void, typename T>
 auto run_length_decode(const std::vector<std::pair<T, long long>>& r) {
   using Out = std::conditional_t<std::is_void<C>::value, std::vector<T>, C>;
@@ -135,6 +148,7 @@ auto run_length_decode(const std::vector<std::pair<T, long long>>& r) {
   return out;
 }
 
+/// 値ごとの個数を HashMap で返す。期待 O(n)
 template <typename T>
 HashMap<T, long long> frequency(const std::vector<T>& v) {
   HashMap<T, long long> m;
@@ -143,6 +157,7 @@ HashMap<T, long long> frequency(const std::vector<T>& v) {
   return m;
 }
 
+/// 値が [0, U) のときの個数表を返す。O(n + U)
 template <typename T>
 std::vector<long long> frequency_dense(const std::vector<T>& v, std::size_t U) {
   std::vector<long long> cnt(U, 0);
@@ -153,6 +168,7 @@ std::vector<long long> frequency_dense(const std::vector<T>& v, std::size_t U) {
   return cnt;
 }
 
+/// 含まれない最小の非負整数を返す（負は無視）。O(n)
 template <typename T>
 T mex(const std::vector<T>& v) {
   std::vector<char> seen(v.size() + 1, 0);
@@ -164,6 +180,7 @@ T mex(const std::vector<T>& v) {
   return static_cast<T>(m);
 }
 
+/// b[i] = a[p[i]] の列を返す。O(|p|)
 template <typename T>
 std::vector<T> permute(const std::vector<T>& a, const std::vector<int>& p) {
   std::vector<T> b;
@@ -175,6 +192,7 @@ std::vector<T> permute(const std::vector<T>& a, const std::vector<int>& p) {
   return b;
 }
 
+/// 順列の合成 r[i] = p[q[i]] を返す。O(n)
 inline std::vector<int> compose(const std::vector<int>& p, const std::vector<int>& q) {
   assert(p.size() == q.size());
   std::vector<int> r(q.size());
@@ -185,6 +203,7 @@ inline std::vector<int> compose(const std::vector<int>& p, const std::vector<int
   return r;
 }
 
+/// 順列をサイクル分解する。O(n)
 inline std::vector<std::vector<int>> cycles(const std::vector<int>& p) {
   inverse_permutation(p);  // 順列であることの検査
   std::vector<char> seen(p.size(), 0);
@@ -200,6 +219,7 @@ inline std::vector<std::vector<int>> cycles(const std::vector<int>& p) {
   return res;
 }
 
+/// 順列 p を k 回合成した順列を返す。O(n)
 inline std::vector<int> permutation_power(const std::vector<int>& p, long long k) {
   assert(k >= 0);
   std::vector<int> r(p.size());
@@ -211,6 +231,7 @@ inline std::vector<int> permutation_power(const std::vector<int>& p, long long k
   return r;
 }
 
+/// 隣接差分 d[i] = a[i+1] − a[i] を返す。O(n)
 template <typename T>
 std::vector<T> adjacent_diff(const std::vector<T>& a) {
   std::vector<T> d;
@@ -218,6 +239,7 @@ std::vector<T> adjacent_diff(const std::vector<T>& a) {
   return d;
 }
 
+/// 半開区間の和集合を、離れた区間の昇順で返す。O(n log n)
 template <typename T>
 std::vector<std::pair<T, T>> merge_intervals(std::vector<std::pair<T, T>> iv) {
   iv.erase(std::remove_if(iv.begin(), iv.end(), [](const auto& x) { return !(x.first < x.second); }), iv.end());
@@ -233,6 +255,7 @@ std::vector<std::pair<T, T>> merge_intervals(std::vector<std::pair<T, T>> iv) {
   return res;
 }
 
+/// 各 i について a[i] 以外の総積（順序を保つ）を返す。O(n)
 template <typename T, typename Op>
 std::vector<T> exclusive_products(const std::vector<T>& a, Op op, const T& e) {
   const std::size_t n = a.size();
@@ -246,6 +269,7 @@ std::vector<T> exclusive_products(const std::vector<T>& a, Op op, const T& e) {
   return res;
 }
 
+/// 同点を添字順にした 0 始まりの順位を返す。O(n log n)
 template <typename T, typename Comp = std::less<T>>
 std::vector<int> stable_rank(const std::vector<T>& a, Comp comp = Comp()) {
   return inverse_permutation(argsort(a, comp));

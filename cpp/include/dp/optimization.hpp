@@ -29,7 +29,7 @@
 // - min_plus_convex(a, b)  a, b が凸のとき c[k] = min_{i+j=k} a[i] + b[j]。O(n + m)
 // - larsch(n, f)  dp[0] = 0、dp[j] = min_{i<j} dp[i] + f(i, j)（0 <= i < j < n）。f が Monge のとき
 //   O(n log n) 回の f 評価（簡易版 LARSCH）
-// 型の既定（guide/types.md）: MonotoneCHT・DynamicCHT・LiChaoTree・SlopeTrick の T を省略すると long long。knuth_dp・larsch の T を省略すると cost の戻り値型から推論（整数は 64 bit に広げる）。
+// 型の既定: MonotoneCHT・DynamicCHT・LiChaoTree・SlopeTrick の T を省略すると long long。knuth_dp・larsch の T を省略すると cost の戻り値型から推論（整数は 64 bit に広げる）。
 
 #include <algorithm>
 #include <cassert>
@@ -55,6 +55,7 @@ T floor_div(T a, T b) {
 }
 }  // namespace opt_detail
 
+/// 傾きが単調な順に直線を加える Convex Hull Trick（最小値）
 template <typename T = long long>
 struct MonotoneCHT {
   std::deque<std::pair<T, T>> ls;  // (a, b)、a は狭義減少
@@ -64,6 +65,7 @@ struct MonotoneCHT {
     using W = __int128;
     return W(l2.second - l1.second) * W(l2.first - l3.first) >= W(l3.second - l2.second) * W(l1.first - l2.first);
   }
+  /// 直線 ax + b を加える（a は単調非増加の順）。償却 O(1)
   void add(T a, T b) {
     assert(ls.empty() || a <= ls.back().first);
     if (!ls.empty() && ls.back().first == a) {
@@ -75,6 +77,7 @@ struct MonotoneCHT {
     ls.push_back(l);
   }
   static T eval(const std::pair<T, T>& l, T x) { return l.first * x + l.second; }
+  /// x での最小値を返す。O(log n)
   T query(T x) const {
     assert(!ls.empty());
     std::size_t lo = 0, hi = ls.size() - 1;
@@ -85,14 +88,17 @@ struct MonotoneCHT {
     }
     return eval(ls[lo], x);
   }
+  /// x が単調非減少の順で最小値を返す。償却 O(1)
   T query_monotone(T x) {
     assert(!ls.empty());
     while (ls.size() >= 2 && eval(ls[0], x) >= eval(ls[1], x)) ls.pop_front();
     return eval(ls[0], x);
   }
+  /// 空か。O(1)
   bool empty() const { return ls.empty(); }
 };
 
+/// 任意の順に直線を加える Convex Hull Trick（最小値）
 template <typename T = long long>
 struct DynamicCHT {
   // 最大値版（KACTL LineContainer）を符号反転で使う
@@ -109,6 +115,7 @@ struct DynamicCHT {
     else x->p = opt_detail::floor_div<T>(y->m - x->m, x->k - y->k);
     return x->p >= y->p;
   }
+  /// 直線 ax + b を加える。償却 O(log n)
   void add(T a, T b) {
     T k = -a, m = -b;
     auto z = s.insert({k, m, 0}), y = z++, x = y;
@@ -116,14 +123,17 @@ struct DynamicCHT {
     if (x != s.begin() && isect(--x, y)) isect(x, y = s.erase(y));
     while ((y = x) != s.begin() && (--x)->p >= y->p) isect(x, s.erase(y));
   }
+  /// x での最小値を返す。O(log n)
   T query(T x) const {
     assert(!s.empty());
     auto l = *s.lower_bound(x);
     return -(l.k * x + l.m);
   }
+  /// 空か。O(1)
   bool empty() const { return s.empty(); }
 };
 
+/// 整数 x ∈ [lo, hi) の直線・線分の最小値（Li Chao Tree）
 template <typename T = long long>
 struct LiChaoTree {
   struct Node {
@@ -133,6 +143,7 @@ struct LiChaoTree {
   };
   long long lo, hi;
   std::vector<Node> t;
+  /// 範囲 [lo, hi) で作る
   LiChaoTree(long long lo_, long long hi_) : lo(lo_), hi(hi_) {
     assert(lo < hi);
     t.push_back({});
@@ -165,7 +176,9 @@ struct LiChaoTree {
       }
     }
   }
+  /// 直線 ax + b を加える。O(log U)
   void add_line(T a, T b) { insert(0, lo, hi, a, b); }
+  /// x ∈ [l, r) だけで有効な線分を加える。O(log² U)
   void add_segment(long long l, long long r, T a, T b) {
     l = std::max(l, lo), r = std::min(r, hi);
     if (l >= r) return;
@@ -181,6 +194,7 @@ struct LiChaoTree {
     };
     rec(rec, 0, lo, hi);
   }
+  /// x での最小値を返す（無ければ max）。O(log U)
   T query(long long x) const {
     assert(lo <= x && x < hi);
     T res = std::numeric_limits<T>::max();
@@ -197,6 +211,7 @@ struct LiChaoTree {
   }
 };
 
+/// 凸区分線形関数（Slope Trick、初期 0）
 template <typename T = long long>
 struct SlopeTrick {
   static constexpr T INF = std::numeric_limits<T>::max() / 4;
@@ -217,30 +232,41 @@ struct SlopeTrick {
     if (!R.empty()) R.pop();
     return x;
   }
+  /// 最小値を返す。O(1)
   T min() const { return min_f; }
+  /// 最小値を取る区間 {L, R} を返す。O(1)
   std::pair<T, T> argmin() const { return {top_l(), top_r()}; }
+  /// 定数 c を加える。O(1)
   void add_const(T c) { min_f += c; }
+  /// max(0, x − a) を加える。O(log n)
   void add_x_minus_a(T a) {
     min_f += std::max(T(), top_l() - a);
     push_l(a);
     push_r(pop_l());
   }
+  /// max(0, a − x) を加える。O(log n)
   void add_a_minus_x(T a) {
     min_f += std::max(T(), a - top_r());
     push_r(a);
     push_l(pop_r());
   }
+  /// |x − a| を加える。O(log n)
   void add_abs(T a) {
     add_x_minus_a(a);
     add_a_minus_x(a);
   }
+  /// f(x) ← min_{y <= x} f(y)。O(1)
   void prefix_min() { R = decltype(R)(); }
+  /// f(x) ← min_{y >= x} f(y)。O(1)
   void suffix_min() { L = decltype(L)(); }
+  /// f(x) ← min_{x−b <= y <= x−a} f(y)（a <= b）。O(1)
   void sliding_min(T a, T b) {
     assert(a <= b);
     add_l += a, add_r += b;
   }
+  /// f(x) ← f(x − a)。O(1)
   void shift(T a) { sliding_min(a, a); }
+  /// f(x) を返す。O(n)
   T get(T x) const {
     T res = min_f;
     auto l = L;
@@ -251,6 +277,7 @@ struct SlopeTrick {
   }
 };
 
+/// next[i] = min_{j<i} prev[j] + cost(j, i) を分割統治で返す（最適 j が単調）。O(n log n) 回の評価
 template <typename T, typename F>
 std::vector<T> divide_and_conquer_dp(const std::vector<T>& prev, F cost) {
   const int n = static_cast<int>(prev.size()) - 1;
@@ -273,6 +300,7 @@ std::vector<T> divide_and_conquer_dp(const std::vector<T>& prev, F cost) {
   return nx;
 }
 
+/// 区間 DP を Knuth 最適化で解き dp[0][n] を返す。O(n²)
 template <typename T0 = void, typename F>
 auto knuth_dp(int n, F cost) {
   using T = std::conditional_t<std::is_void_v<T0>, default_sum_t<std::decay_t<std::invoke_result_t<F&, int, int>>>, T0>;
@@ -297,6 +325,7 @@ auto knuth_dp(int n, F cost) {
   return dp[0][z(n)];
 }
 
+/// 各行の最小値の列を返す（最小列が単調）。O(n + m log n) 回の評価
 template <typename F>
 std::vector<int> monotone_minima(int n, int m, F f) {
   std::vector<int> res(opt_detail::z(n), 0);
@@ -316,6 +345,7 @@ std::vector<int> monotone_minima(int n, int m, F f) {
   return res;
 }
 
+/// 全単調な行列の各行の最小列を返す（SMAWK）。O(n + m) 回の評価
 template <typename F>
 std::vector<int> smawk(int n, int m, F f) {
   std::vector<int> ans(opt_detail::z(n), 0);
@@ -356,6 +386,7 @@ std::vector<int> smawk(int n, int m, F f) {
   return ans;
 }
 
+/// 回数ちょうど k の最適値を Alien DP で返す（g が離散凸）。O(log(hi − lo)) 回の solve
 template <typename T, typename S>
 T aliens(long long k, S solve, T lo, T hi) {
   // 回数 <= k となる最小の λ
@@ -369,6 +400,7 @@ T aliens(long long k, S solve, T lo, T hi) {
   return res.first - lo * static_cast<T>(k);
 }
 
+/// 凸列どうしの (min, +) 畳み込みを返す。O(n + m)
 template <typename T>
 std::vector<T> min_plus_convex(const std::vector<T>& a, const std::vector<T>& b) {
   if (a.empty() || b.empty()) return {};
@@ -384,6 +416,7 @@ std::vector<T> min_plus_convex(const std::vector<T>& a, const std::vector<T>& b)
   return c;
 }
 
+/// dp[j] = min_{i<j} dp[i] + f(i, j)（f は Monge）の表を返す。O(n log n) 回の評価
 template <typename T0 = void, typename F>
 auto larsch(int n, F f) {
   using T = std::conditional_t<std::is_void_v<T0>, default_sum_t<std::decay_t<std::invoke_result_t<F&, int, int>>>, T0>;

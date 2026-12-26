@@ -15,18 +15,25 @@
 
 namespace amentorimaru {
 
+/// 併合を取り消せる Union-Find
 struct RollbackDSU {
+  /// n 個の単点集合で作る。O(n)
   explicit RollbackDSU(int n = 0) : _n(n), _count(n), parent_or_size(static_cast<std::size_t>(n), -1) { assert(0 <= n); }
 
+  /// 代表元を返す。O(log n)
   int leader(int v) const {
     assert(0 <= v && v < _n);
     while (parent_or_size[static_cast<std::size_t>(v)] >= 0) v = parent_or_size[static_cast<std::size_t>(v)];
     return v;
   }
+  /// 同じ成分か。O(log n)
   bool same(int a, int b) const { return leader(a) == leader(b); }
+  /// 成分の大きさを返す。O(log n)
   int size(int v) const { return -parent_or_size[static_cast<std::size_t>(leader(v))]; }
+  /// 成分の数を返す。O(1)
   int count() const { return _count; }
 
+  /// 併合して true（同じ成分なら false）。どちらも履歴に積む。O(log n)
   bool merge(int a, int b) {
     int x = leader(a), y = leader(b);
     if (x == y) {
@@ -41,6 +48,7 @@ struct RollbackDSU {
     return true;
   }
 
+  /// 最後の merge を取り消す。O(1)
   void undo() {
     assert(!history.empty());
     auto [y, old] = history.back();
@@ -52,7 +60,9 @@ struct RollbackDSU {
     ++_count;
   }
 
+  /// 現在の履歴位置を返す。O(1)
   int snapshot() const { return static_cast<int>(history.size()); }
+  /// 履歴位置 t まで戻す。O(取り消す回数)
   void rollback(int t) {
     assert(0 <= t && t <= snapshot());
     while (snapshot() > t) undo();

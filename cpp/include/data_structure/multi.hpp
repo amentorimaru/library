@@ -18,7 +18,7 @@
 //   二乗距離が C に収まること。構築 O(n log n)、質問は平均で速いが最悪 O(n)
 // - rectangle_sum<W>(points {x, y, w}, rects {x1, y1, x2, y2})  各矩形の重み和。O((n + q) log(n + q))
 // - union_area(rects {x1, y1, x2, y2})  軸平行矩形の和集合の面積（座標型 C、面積は long long か C）。O(n log n)
-// 型の既定（guide/types.md）: Fenwick2D・SparseFenwick2D の値型を省略すると long long。
+// 型の既定: Fenwick2D・SparseFenwick2D の値型を省略すると long long。
 
 #include <algorithm>
 #include <array>
@@ -35,16 +35,20 @@ namespace multi_detail {
 inline std::size_t z(int x) { return static_cast<std::size_t>(x); }
 }  // namespace multi_detail
 
+/// 二次元 BIT（一点加算・矩形和）
 template <typename T = long long>
 struct Fenwick2D {
   int h = 0, w = 0;
   std::vector<T> t;  // (h+1) × (w+1)、1 始まり
+  /// h × w の全 0 で作る。O(HW)
   Fenwick2D(int h_, int w_) : h(h_), w(w_), t(static_cast<std::size_t>(h_ + 1) * static_cast<std::size_t>(w_ + 1), T()) {}
+  /// (x, y) に v を加える。O(log H log W)
   void add(int x, int y, T v) {
     assert(0 <= x && x < h && 0 <= y && y < w);
     for (int i = x + 1; i <= h; i += i & -i)
       for (int j = y + 1; j <= w; j += j & -j) t[multi_detail::z(i) * multi_detail::z(w + 1) + multi_detail::z(j)] += v;
   }
+  /// [0, x) × [0, y) の和を返す。O(log H log W)
   T sum(int x, int y) const {
     assert(0 <= x && x <= h && 0 <= y && y <= w);
     T s = T();
@@ -52,17 +56,20 @@ struct Fenwick2D {
       for (int j = y; j > 0; j -= j & -j) s += t[multi_detail::z(i) * multi_detail::z(w + 1) + multi_detail::z(j)];
     return s;
   }
+  /// [x1, x2) × [y1, y2) の和を返す。O(log H log W)
   T sum(int x1, int y1, int x2, int y2) const {
     if (x1 >= x2 || y1 >= y2) return T();
     return sum(x2, y2) - sum(x1, y2) - sum(x2, y1) + sum(x1, y1);
   }
 };
 
+/// 更新点を先に登録する疎な二次元 BIT
 template <typename T = long long, typename C = long long>
 struct SparseFenwick2D {
   std::vector<C> xs;
   std::vector<std::vector<C>> ys;  // BIT ノード i（1 始まり）が担当する y の整列列
   std::vector<std::vector<T>> t;
+  /// 更新しうる点の列から作る。O(n log² n)
   explicit SparseFenwick2D(std::vector<std::pair<C, C>> points) {
     for (auto& p : points) xs.push_back(p.first);
     std::sort(xs.begin(), xs.end());
@@ -78,6 +85,7 @@ struct SparseFenwick2D {
     t.resize(n + 1);
     for (std::size_t i = 0; i <= n; i++) t[i].assign(ys[i].size() + 1, T());
   }
+  /// 登録した点 (x, y) に v を加える。O(log² n)
   void add(C x, C y, T v) {
     auto it = std::lower_bound(xs.begin(), xs.end(), x);
     assert(it != xs.end() && *it == x);
@@ -98,23 +106,27 @@ struct SparseFenwick2D {
     }
     return s;
   }
+  /// [x1, x2) × [y1, y2) の和を返す（座標は任意）。O(log² n)
   T sum(C x1, C y1, C x2, C y2) const {
     if (!(x1 < x2) || !(y1 < y2)) return T();
     return prefix(x2, y1, y2) - prefix(x1, y1, y2);
   }
 };
 
+/// 二次元 Segment Tree（op は可換かつ結合的）
 template <typename S, typename Op>
 struct SegTree2D {
   int h = 0, w = 0, hs = 1, ws = 1;
   Op op;
   S e;
   std::vector<S> d;
+  /// h × w を単位元 e で埋めて作る。O(HW)
   SegTree2D(int h_, int w_, Op op_, S e_) : h(h_), w(w_), op(op_), e(e_) {
     while (hs < h) hs <<= 1;
     while (ws < w) ws <<= 1;
     d.assign(multi_detail::z(2 * hs) * multi_detail::z(2 * ws), e);
   }
+  /// 二次元配列 g から作る。O(HW)
   SegTree2D(const std::vector<std::vector<S>>& g, Op op_, S e_)
       : SegTree2D(static_cast<int>(g.size()), g.empty() ? 0 : static_cast<int>(g[0].size()), op_, e_) {
     for (int i = 0; i < h; i++)
@@ -127,6 +139,7 @@ struct SegTree2D {
   }
   S& at(int i, int j) { return d[multi_detail::z(i) * multi_detail::z(2 * ws) + multi_detail::z(j)]; }
   const S& at(int i, int j) const { return d[multi_detail::z(i) * multi_detail::z(2 * ws) + multi_detail::z(j)]; }
+  /// (x, y) を v にする。O(log H log W)
   void set(int x, int y, S v) {
     assert(0 <= x && x < h && 0 <= y && y < w);
     int i = x + hs;
@@ -135,6 +148,7 @@ struct SegTree2D {
     for (i >>= 1; i >= 1; i >>= 1)
       for (int j = y + ws; j >= 1; j >>= 1) at(i, j) = op(at(2 * i, j), at(2 * i + 1, j));
   }
+  /// (x, y) の値を返す。O(1)
   S get(int x, int y) const { return at(x + hs, y + ws); }
   S row_prod(int i, int y1, int y2) const {
     S s = e;
@@ -144,6 +158,7 @@ struct SegTree2D {
     }
     return s;
   }
+  /// [x1, x2) × [y1, y2) の積を返す。O(log H log W)
   S prod(int x1, int y1, int x2, int y2) const {
     assert(0 <= x1 && x1 <= x2 && x2 <= h && 0 <= y1 && y1 <= y2 && y2 <= w);
     S s = e;
@@ -155,6 +170,7 @@ struct SegTree2D {
   }
 };
 
+/// 二次元 Sparse Table（op は冪等。min・max・gcd など）
 template <typename S, typename Op>
 struct SparseTable2D {
   int h = 0, w = 0, lh = 1, lw = 1;
@@ -165,6 +181,7 @@ struct SparseTable2D {
     return ((multi_detail::z(a) * multi_detail::z(lw) + multi_detail::z(b)) * multi_detail::z(h) + multi_detail::z(i)) * multi_detail::z(w) +
            multi_detail::z(j);
   }
+  /// 二次元配列 g から作る。O(HW log H log W)
   SparseTable2D(const std::vector<std::vector<S>>& g, Op op_) : op(op_) {
     h = static_cast<int>(g.size());
     w = h ? static_cast<int>(g[0].size()) : 0;
@@ -184,6 +201,7 @@ struct SparseTable2D {
             else t[idx(a, b, i, j)] = op(t[idx(a - 1, b, i, j)], t[idx(a - 1, b, i + (1 << (a - 1)), j)]);
           }
   }
+  /// 空でない矩形 [x1, x2) × [y1, y2) の積を返す。O(1)
   S prod(int x1, int y1, int x2, int y2) const {
     assert(0 <= x1 && x1 < x2 && x2 <= h && 0 <= y1 && y1 < y2 && y2 <= w);
     int a = lg[multi_detail::z(x2 - x1)], b = lg[multi_detail::z(y2 - y1)];
@@ -192,6 +210,7 @@ struct SparseTable2D {
   }
 };
 
+/// 静的な点集合の矩形数え上げ・列挙（領域木）
 template <typename C = long long>
 struct RangeTree {
   int n = 0, sz = 1;
@@ -199,6 +218,7 @@ struct RangeTree {
   std::vector<int> ord;                             // x で整列した添字
   std::vector<C> xs;                                // ord 順の x
   std::vector<std::vector<std::pair<C, int>>> nd;  // 区間木の各節点が持つ (y, 添字) の整列列
+  /// 点の列から作る。O(n log n)
   explicit RangeTree(const std::vector<std::pair<C, C>>& p) : n(static_cast<int>(p.size())), pts(p) {
     ord.resize(p.size());
     for (int i = 0; i < n; i++) ord[multi_detail::z(i)] = i;
@@ -230,11 +250,13 @@ struct RangeTree {
       if (r & 1) go(--r);
     }
   }
+  /// [x1, x2) × [y1, y2) 内の点の個数を返す。O(log² n)
   int count(C x1, C y1, C x2, C y2) const {
     int c = 0;
     visit(x1, y1, x2, y2, [&](auto a, auto b) { c += static_cast<int>(b - a); });
     return c;
   }
+  /// [x1, x2) × [y1, y2) 内の点の添字を返す。O(log² n + k)
   std::vector<int> enumerate(C x1, C y1, C x2, C y2) const {
     std::vector<int> res;
     visit(x1, y1, x2, y2, [&](auto a, auto b) {
@@ -244,6 +266,7 @@ struct RangeTree {
   }
 };
 
+/// 最近点探索の KD-tree
 template <typename C = long long, int D = 2>
 struct KDTree {
   using P = std::array<C, D>;
@@ -254,6 +277,7 @@ struct KDTree {
   std::vector<P> pts;
   std::vector<Node> nodes;
   int root = -1;
+  /// 点の列から作る。O(n log n)
   explicit KDTree(const std::vector<P>& p) : pts(p) {
     std::vector<int> ids(p.size());
     for (std::size_t i = 0; i < p.size(); i++) ids[i] = static_cast<int>(i);
@@ -301,6 +325,7 @@ struct KDTree {
     }
     return s;
   }
+  /// q に最も近い点の {添字, 二乗距離} を返す。平均は速く最悪 O(n)
   std::pair<int, C> nearest(const P& q) const {
     std::pair<int, C> best{-1, std::numeric_limits<C>::max()};
     search(root, q, best);
@@ -319,6 +344,7 @@ struct KDTree {
   }
 };
 
+/// 各矩形内の点の重みの和を返す（オフライン）。O((n + q) log(n + q))
 template <typename W, typename C>
 std::vector<W> rectangle_sum(const std::vector<std::tuple<C, C, W>>& points, const std::vector<std::array<C, 4>>& rects) {
   std::vector<C> ys;
@@ -360,6 +386,7 @@ std::vector<W> rectangle_sum(const std::vector<std::tuple<C, C, W>>& points, con
   return ans;
 }
 
+/// 軸平行な矩形の和集合の面積を返す。O(n log n)
 template <typename A = long long, typename C>
 A union_area(const std::vector<std::array<C, 4>>& rects) {
   std::vector<C> ys;

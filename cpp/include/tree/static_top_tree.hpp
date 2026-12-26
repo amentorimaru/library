@@ -27,6 +27,7 @@
 
 namespace amentorimaru {
 
+/// Static Top Tree（木 DP を頂点の更新ごとに O(log n) で再計算する）
 template <typename Path, typename Point, typename Vertex, typename AddVertex, typename Compress, typename Rake,
           typename AddEdge>
 struct StaticTopTree {
@@ -48,6 +49,7 @@ struct StaticTopTree {
   std::vector<std::vector<int>> light;
   int root_node = -1;
 
+  /// 木 g、根、クラスタを作る 5 つの関数から作る。O(n)
   template <typename T>
   StaticTopTree(const Graph<T>& g, int root, Vertex vertex_, AddVertex add_vertex_, Compress compress_, Rake rake_,
                 AddEdge add_edge_)
@@ -121,12 +123,15 @@ struct StaticTopTree {
       case ADD_EDGE: point[i] = add_edge(path[static_cast<std::size_t>(nd.l)]); break;
     }
   }
+  /// 頂点 v の情報を変えた後に呼んで再計算する。O(log n)
   void update(int v) {
     for (int id = leaf[static_cast<std::size_t>(v)]; id >= 0; id = nodes[static_cast<std::size_t>(id)].p) calc(id);
   }
+  /// 木全体のクラスタを返す。O(1)
   const Path& all() const { return path[static_cast<std::size_t>(root_node)]; }
 };
 
+/// 型引数を推論して StaticTopTree を作る。O(n)
 template <typename Path, typename Point, typename T, typename Vertex, typename AddVertex, typename Compress,
           typename Rake, typename AddEdge>
 StaticTopTree<Path, Point, Vertex, AddVertex, Compress, Rake, AddEdge> make_static_top_tree(

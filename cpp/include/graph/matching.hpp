@@ -31,13 +31,17 @@
 
 namespace amentorimaru {
 
+/// 二部グラフの最大マッチング（Hopcroft–Karp）
 struct BipartiteMatching {
   int L, R;
   std::vector<std::vector<int>> g;
+  /// 左の相手 match_l・右の相手 match_r（無ければ −1）
   std::vector<int> match_l, match_r, dist;
 
+  /// 左 l 頂点・右 r 頂点で作る
   BipartiteMatching(int l, int r)
       : L(l), R(r), g(static_cast<std::size_t>(l)), match_l(static_cast<std::size_t>(l), -1), match_r(static_cast<std::size_t>(r), -1) {}
+  /// 辺 (l, r) を加える。O(1)
   void add_edge(int l, int r) {
     assert(0 <= l && l < L && 0 <= r && r < R);
     g[static_cast<std::size_t>(l)].push_back(r);
@@ -78,6 +82,7 @@ struct BipartiteMatching {
     dist[static_cast<std::size_t>(l)] = -1;
     return false;
   }
+  /// 最大マッチングの大きさを返す。O(m √n)
   int solve() {
     int res = 0;
     for (int l = 0; l < L; l++) res += match_l[static_cast<std::size_t>(l)] >= 0;
@@ -89,6 +94,7 @@ struct BipartiteMatching {
     }
     return res;
   }
+  /// マッチした {l, r} の列を返す。O(L)
   std::vector<std::pair<int, int>> pairs() const {
     std::vector<std::pair<int, int>> r;
     for (int l = 0; l < L; l++) {
@@ -96,6 +102,7 @@ struct BipartiteMatching {
     }
     return r;
   }
+  /// solve() 後の最小頂点被覆 {左の頂点, 右の頂点} を返す。O(n + m)
   std::pair<std::vector<int>, std::vector<int>> min_vertex_cover() const {
     // 未マッチの左から交互道で届く集合 Z。被覆は (左 \ Z) ∪ (右 ∩ Z)
     std::vector<char> zl(static_cast<std::size_t>(L), 0), zr(static_cast<std::size_t>(R), 0);
@@ -122,6 +129,7 @@ struct BipartiteMatching {
   }
 };
 
+/// 一般グラフの最大マッチングの相手 mate を返す（無ければ −1）。O(n³)
 inline std::vector<int> general_matching(int n, const std::vector<std::pair<int, int>>& edges) {
   const std::size_t N = static_cast<std::size_t>(n);
   std::vector<std::vector<int>> g(N);
@@ -212,6 +220,7 @@ inline std::vector<int> general_matching(int n, const std::vector<std::pair<int,
   return match;
 }
 
+/// 一般グラフの最大重みマッチング
 struct WeightedMatching {
   // 頂点は内部で 1..n、花は n+1..2n。g[u][v] = {u, v, w}（w = 0 は辺なし）
   struct E {
@@ -226,6 +235,7 @@ struct WeightedMatching {
   std::deque<int> q;
   int vis_t = 0;
 
+  /// n 頂点で作る。O(n²)
   explicit WeightedMatching(int n_) : n(n_) {
     const std::size_t M = 2 * static_cast<std::size_t>(n) + 1;
     g.assign(M, std::vector<E>(M));
@@ -241,6 +251,7 @@ struct WeightedMatching {
     flower_from.assign(M, std::vector<int>(static_cast<std::size_t>(n) + 1, 0));
     flower.assign(M, {});
   }
+  /// 重み w（正の整数）の辺を加える。O(1)
   void add_edge(int u, int v, long long w) {
     assert(0 <= u && u < n && 0 <= v && v < n);
     if (u == v || w <= 0) return;
@@ -453,6 +464,7 @@ struct WeightedMatching {
       }
     }
   }
+  /// {重みの和, 相手 mate} を返す。O(n³)
   std::pair<long long, std::vector<int>> solve() {
     for (int u = 1; u <= n; u++) at(match, u) = 0;
     nx = n;
@@ -480,6 +492,7 @@ struct WeightedMatching {
   }
 };
 
+/// n × m（n <= m）の費用表で行ごとに相異なる列を割り当てる最小費用 {費用, 列} を返す。O(n² m)
 template <typename T>
 std::pair<T, std::vector<int>> hungarian(const std::vector<std::vector<T>>& a) {
   const std::size_t n = a.size();
@@ -533,6 +546,7 @@ std::pair<T, std::vector<int>> hungarian(const std::vector<std::vector<T>>& a) {
   return {cost, ans};
 }
 
+/// 左に最適な安定マッチング（左 i の相手）を返す。O(n²)
 inline std::vector<int> stable_matching(const std::vector<std::vector<int>>& pa, const std::vector<std::vector<int>>& pb) {
   const std::size_t n = pa.size();
   assert(pb.size() == n);
@@ -563,6 +577,7 @@ inline std::vector<int> stable_matching(const std::vector<std::vector<int>>& pa,
   return ma;
 }
 
+/// DAG の最小パス被覆（道ごとの頂点列）を返す。O(m √n)
 template <typename T>
 std::vector<std::vector<int>> dag_path_cover(const Graph<T>& g) {
   const int n = g.size();
@@ -582,6 +597,7 @@ std::vector<std::vector<int>> dag_path_cover(const Graph<T>& g) {
   return res;
 }
 
+/// 二部グラフの辺を最大次数 Δ 色で塗り、辺ごとの色を返す。O(m (n + Δ))
 inline std::vector<int> bipartite_edge_coloring(int L, int R, const std::vector<std::pair<int, int>>& edges) {
   const std::size_t n = static_cast<std::size_t>(L + R);
   std::vector<int> deg(n, 0);

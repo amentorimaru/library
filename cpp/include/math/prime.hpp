@@ -16,7 +16,7 @@
 //   prime_pi(n)  大きい n（10^11 程度まで）の π(n)。O(n^{3/4} / log n)
 // - multiplicative_sum<T>(n, f)  f(p, e, p^e) で素数冪の値を与えた乗法的関数の 1..n の和（f(1) = 1）。O(n)
 // - coprime_count(x, N)  1..N のうち x と互いに素な個数（x >= 1、N >= 0）。O(√x + 2^k)
-// 型の既定（guide/types.md）: multiplicative_sum の T を省略すると long long。
+// 型の既定: multiplicative_sum の T を省略すると long long。
 
 #include <algorithm>
 #include <cassert>
@@ -30,6 +30,7 @@
 
 namespace amentorimaru {
 
+/// n 以下の素数を返す。O(n log log n)
 inline std::vector<int> primes_up_to(int n) {
   std::vector<int> ps;
   if (n < 2) return ps;
@@ -42,9 +43,12 @@ inline std::vector<int> primes_up_to(int n) {
   return ps;
 }
 
+/// 線形篩（最小素因数・素数・φ・μ の表）
 struct LinearSieve {
   int n;
+  /// 最小素因数 spf、素数の列 primes、Euler の φ、Möbius の μ の表
   std::vector<int> spf, primes, phi, mu;
+  /// 0..n の表を作る。O(n)
   explicit LinearSieve(int n_) : n(n_) {
     assert(n >= 0);
     const std::size_t N = static_cast<std::size_t>(n) + 1;
@@ -68,6 +72,7 @@ struct LinearSieve {
       }
     }
   }
+  /// x <= n を {素数, 指数} の昇順に素因数分解する。O(log x)
   std::vector<std::pair<int, int>> factorize(int x) const {
     assert(1 <= x && x <= n);
     std::vector<std::pair<int, int>> f;
@@ -80,6 +85,7 @@ struct LinearSieve {
   }
 };
 
+/// 閉区間 [L, R] の素数を返す。O(√R + (R − L) log log R)
 inline std::vector<long long> segment_sieve(long long L, long long R) {
   assert(0 <= L && L <= R);
   const long long r = static_cast<long long>(isqrt(static_cast<u64>(R)));
@@ -95,6 +101,7 @@ inline std::vector<long long> segment_sieve(long long L, long long R) {
   return res;
 }
 
+/// x を試し割りで素因数分解する。O(√x)
 inline std::vector<std::pair<u64, int>> factorize(u64 x) {
   assert(x >= 1);
   std::vector<std::pair<u64, int>> f;
@@ -108,6 +115,7 @@ inline std::vector<std::pair<u64, int>> factorize(u64 x) {
   return f;
 }
 
+/// x の正の約数を昇順に返す。O(√x)
 inline std::vector<u64> divisors(u64 x) {
   assert(x >= 1);
   std::vector<u64> lo, hi;
@@ -120,6 +128,7 @@ inline std::vector<u64> divisors(u64 x) {
   return lo;
 }
 
+/// 0..n の約数の {個数, 和} の表を返す。O(n log n)
 inline std::pair<std::vector<int>, std::vector<long long>> divisor_tables(int n) {
   assert(n >= 0);
   std::vector<int> cnt(static_cast<std::size_t>(n) + 1, 0);
@@ -129,12 +138,15 @@ inline std::pair<std::vector<int>, std::vector<long long>> divisor_tables(int n)
   return {cnt, sum};
 }
 
+/// x 以下の素数の個数（x <= n）を表で答える
 struct PrimeCounter {
   std::vector<int> pi;
+  /// 0..n の表を作る。O(n log log n)
   explicit PrimeCounter(int n) : pi(static_cast<std::size_t>(std::max(n, 0)) + 1, 0) {
     for (int p : primes_up_to(n)) pi[static_cast<std::size_t>(p)] = 1;
     for (std::size_t i = 1; i < pi.size(); i++) pi[i] += pi[i - 1];
   }
+  /// x 以下の素数の個数を返す。O(1)
   int operator()(int x) const {
     assert(0 <= x && static_cast<std::size_t>(x) < pi.size());
     return pi[static_cast<std::size_t>(x)];
@@ -142,6 +154,7 @@ struct PrimeCounter {
 };
 
 // Lucy の方法。v = n / i の形の値すべてについて「v 以下で、使った素数で消えない数」を数える
+/// n 以下の素数の個数 π(n) を返す（10^11 程度まで）。O(n^(3/4) / log n)
 inline long long prime_pi(long long n) {
   if (n < 2) return 0;
   const long long r = static_cast<long long>(isqrt(static_cast<u64>(n)));
@@ -163,6 +176,7 @@ inline long long prime_pi(long long n) {
   return large[1];
 }
 
+/// 素数冪での値 f(p, e, p^e) で決まる乗法的関数の 1..n の和を返す。O(n)
 template <typename T = long long, typename F>
 T multiplicative_sum(int n, F f) {
   if (n < 1) return T(0);
@@ -197,6 +211,7 @@ T multiplicative_sum(int n, F f) {
   return sum;
 }
 
+/// 1..N のうち x と互いに素な個数を返す。O(√x + 2^k)
 inline long long coprime_count(u64 x, long long N) {
   assert(x >= 1 && N >= 0);
   std::vector<long long> ps;

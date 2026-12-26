@@ -19,7 +19,7 @@
 // - fixed(x, digits)  小数点以下 digits 桁に丸めた文字列。例 fixed(3.14159, 3) == "3.142"
 // - ask(a, b, ...)  対話用。print と同じ形式で書き、すぐ flush する
 // 入出力は既定で std::cin / std::cout。高速化には ios::sync_with_stdio(false) と cin.tie(nullptr) を使う。
-// 型の既定（guide/types.md）: read・read_vec・read_mat の T を省略すると long long（read() は long long を 1 つ読む）。
+// 型の既定: read・read_vec・read_mat の T を省略すると long long（read() は long long を 1 つ読む）。
 
 #include <cassert>
 #include <cstddef>
@@ -34,6 +34,7 @@
 
 namespace amentorimaru {
 
+/// unsigned __int128 を十進文字列にする。O(桁数)
 inline std::string to_string(unsigned __int128 x) {
   if (x == 0) return "0";
   std::string s;
@@ -44,11 +45,13 @@ inline std::string to_string(unsigned __int128 x) {
   return std::string(s.rbegin(), s.rend());
 }
 
+/// __int128 を十進文字列にする。O(桁数)
 inline std::string to_string(__int128 x) {
   if (x >= 0) return to_string(static_cast<unsigned __int128>(x));
   return "-" + to_string(static_cast<unsigned __int128>(0) - static_cast<unsigned __int128>(x));
 }
 
+/// 十進文字列を unsigned __int128 にする（範囲外・不正は assert）。O(桁数)
 inline unsigned __int128 parse_u128(const std::string& s) {
   std::size_t p = (!s.empty() && s[0] == '+') ? 1 : 0;
   assert(p < s.size());
@@ -63,6 +66,7 @@ inline unsigned __int128 parse_u128(const std::string& s) {
   return x;
 }
 
+/// 十進文字列を __int128 にする（範囲外・不正は assert）。O(桁数)
 inline __int128 parse_i128(const std::string& s) {
   bool neg = !s.empty() && s[0] == '-';
   unsigned __int128 m = parse_u128(neg ? s.substr(1) : s);
@@ -138,6 +142,7 @@ void write_one(std::ostream& os, const std::vector<T>& v) {
 }
 }  // namespace detail
 
+/// 空白区切りで値を 1 つ読む（pair・tuple・128 bit 整数も可）。O(入力長)
 template <typename T = long long>
 T read(std::istream& is = std::cin) {
   T x{};
@@ -145,6 +150,7 @@ T read(std::istream& is = std::cin) {
   return x;
 }
 
+/// n 個読んで vector で返す。O(n)
 template <typename T = long long>
 std::vector<T> read_vec(std::size_t n, std::istream& is = std::cin) {
   std::vector<T> v(n);
@@ -152,6 +158,7 @@ std::vector<T> read_vec(std::size_t n, std::istream& is = std::cin) {
   return v;
 }
 
+/// h 行 w 列を読んで二重 vector で返す。O(hw)
 template <typename T = long long>
 std::vector<std::vector<T>> read_mat(std::size_t h, std::size_t w, std::istream& is = std::cin) {
   std::vector<std::vector<T>> m(h);
@@ -159,6 +166,7 @@ std::vector<std::vector<T>> read_mat(std::size_t h, std::size_t w, std::istream&
   return m;
 }
 
+/// 要素を sep 区切りで書き、最後に改行する。O(n)
 template <typename T>
 void print_vec(const std::vector<T>& v, const std::string& sep = " ", std::ostream& os = std::cout) {
   for (std::size_t i = 0; i < v.size(); i++) {
@@ -168,11 +176,13 @@ void print_vec(const std::vector<T>& v, const std::string& sep = " ", std::ostre
   os << '\n';
 }
 
+/// 各行を sep 区切りで書き、行ごとに改行する。O(hw)
 template <typename T>
 void print_mat(const std::vector<std::vector<T>>& m, const std::string& sep = " ", std::ostream& os = std::cout) {
   for (auto& row : m) print_vec(row, sep, os);
 }
 
+/// n 行の (t1, t2, ...) を読み、列ごとの vector の tuple で返す。O(n)
 template <typename... Ts>
 std::tuple<std::vector<Ts>...> read_columns(std::size_t n, std::istream& is = std::cin) {
   std::tuple<std::vector<Ts>...> cols;
@@ -183,14 +193,18 @@ std::tuple<std::vector<Ts>...> read_columns(std::size_t n, std::istream& is = st
   return cols;
 }
 
+/// 各要素から k を引く（1 始まりを 0 始まりにする）。O(n)
 template <typename T>
 void decrement(std::vector<T>& v, T k = 1) {
   for (auto& x : v) x -= k;
 }
 
+/// "Yes" か "No" を返す。O(1)
 inline const char* yesno(bool b) { return b ? "Yes" : "No"; }
+/// "Yes" か "No" と改行を書く。O(1)
 inline void yes_no(bool b, std::ostream& os = std::cout) { os << yesno(b) << '\n'; }
 
+/// 空白区切りで書いて改行する（pair・tuple・vector は要素を空白区切り）
 template <typename... Ts>
 void print(const Ts&... xs) {
   std::size_t i = 0;
@@ -198,12 +212,14 @@ void print(const Ts&... xs) {
   std::cout << '\n';
 }
 
+/// print と同じ形式で書き、すぐ flush する（対話用）
 template <typename... Ts>
 void ask(const Ts&... xs) {
   print(xs...);
   std::cout.flush();
 }
 
+/// 小数点以下 digits 桁に丸めた文字列を返す
 inline std::string fixed(long double x, int digits) {
   assert(0 <= digits && digits <= 100);
   int n = std::snprintf(nullptr, 0, "%.*Lf", digits, x);

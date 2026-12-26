@@ -1,5 +1,5 @@
 #undef NDEBUG
-// guide/types.md の受け入れ条件（型引数の既定・推論、行列の整数除算・不要な二乗、剰余 API の既定法）
+// 型の既定の受け入れ条件（型引数の既定・推論、行列の整数除算・不要な二乗、剰余 API の既定法）
 #include <algorithm>
 #include <cassert>
 #include <numeric>
@@ -292,7 +292,7 @@ static void mods() {
   assert(f7.C(5, 2).val() == 10);
 }
 
-// NEXT.md 第2回 5：集成体の推論を C++17・C++20 で揃える
+// 集成体の推論
 static void aggregates() {
   am::Point2 p{50000, 0};
   am::Point3 q{1, 2, 3};
@@ -318,7 +318,7 @@ static void aggregates() {
   static_assert(std::is_same_v<decltype(copy), am::Point2<long long>>);
   am::Point2 def{};
   static_assert(std::is_same_v<decltype(def), am::Point2<long long>>);
-  // NEXT.md 第2回 1・4（型だけ。値は range.cpp・multi_offline.cpp）
+  // 型だけ（値は range.cpp・multi_offline.cpp）
   std::vector<int> big{2000000000, 2000000000};
   am::RangeAssignSum ras(big);
   am::RangeAffineSum raf(big);

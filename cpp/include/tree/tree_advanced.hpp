@@ -25,11 +25,13 @@
 
 namespace amentorimaru {
 
+/// 重心分解の結果（分解木の根 root・親 parent・深さ level、重心を選んだ順 order）
 struct CentroidDecomposition {
   int root = -1;
   std::vector<int> parent, level, order;
 };
 
+/// 木を重心分解する。O(n log n)
 template <typename T>
 CentroidDecomposition centroid_decomposition(const Graph<T>& g) {
   const std::size_t n = static_cast<std::size_t>(g.size());
@@ -85,6 +87,7 @@ CentroidDecomposition centroid_decomposition(const Graph<T>& g) {
   return r;
 }
 
+/// 各頂点 v で部分木の頂点だけを add した状態で query(v) を呼ぶ（DSU on Tree）。O(n log n) 回の add・remove
 template <typename Add, typename Remove, typename Query>
 void dsu_on_tree(const HLD& h, Add add, Remove remove, Query query) {
   const int n = h.n;
@@ -182,6 +185,7 @@ inline std::vector<long long> self_convolution(const std::vector<long long>& a) 
 }
 }  // namespace detail
 
+/// 無重み木で距離 d の頂点対の個数 res[d] を返す。O(n log² n)
 template <typename T>
 std::vector<long long> tree_distance_counts(const Graph<T>& g) {
   const std::size_t n = static_cast<std::size_t>(g.size());
@@ -229,6 +233,7 @@ std::vector<long long> tree_distance_counts(const Graph<T>& g) {
   return res;
 }
 
+/// ラベル付き木の Prüfer 列を返す（n >= 2）。O(n)
 template <typename T>
 std::vector<int> prufer_code(const Graph<T>& g) {
   const int n = g.size();
@@ -270,6 +275,7 @@ std::vector<int> prufer_code(const Graph<T>& g) {
   return code;
 }
 
+/// Prüfer 列から木の辺の列を返す。O(n)
 inline std::vector<std::pair<int, int>> prufer_decode(const std::vector<int>& code) {
   const int n = static_cast<int>(code.size()) + 2;
   std::vector<int> deg(static_cast<std::size_t>(n), 1);

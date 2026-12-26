@@ -33,27 +33,35 @@
 
 namespace amentorimaru {
 
+/// 部分永続 Union-Find（過去の時刻の状態を問い合わせる）
 struct PartiallyPersistentDSU {
   int t = 0;
   std::vector<int> par, link_time;                       // link_time[v] は v が親を持った時刻（根は大きな値）
   std::vector<std::vector<std::pair<int, int>>> sizes;  // 根であった間の {時刻, サイズ}
 
+  /// n 個の単点集合で作る。O(n)
   explicit PartiallyPersistentDSU(int n)
       : par(static_cast<std::size_t>(n), -1), link_time(static_cast<std::size_t>(n), 1 << 30),
         sizes(static_cast<std::size_t>(n), std::vector<std::pair<int, int>>{{0, 1}}) {}
+  /// 現在の時刻（merge の回数）を返す。O(1)
   int now() const { return t; }
+  /// 時刻 time の代表元を返す。O(log n)
   int leader(int v, int time) const {
     while (link_time[static_cast<std::size_t>(v)] <= time) v = par[static_cast<std::size_t>(v)];
     return v;
   }
+  /// 現在の代表元を返す。O(log n)
   int leader(int v) const { return leader(v, t); }
+  /// 時刻 time に同じ成分か。O(log n)
   bool same(int a, int b, int time) const { return leader(a, time) == leader(b, time); }
+  /// 時刻 time の成分の大きさを返す。O(log n)
   int size(int v, int time) const {
     v = leader(v, time);
     const auto& h = sizes[static_cast<std::size_t>(v)];
     auto it = std::upper_bound(h.begin(), h.end(), std::make_pair(time, 1 << 30));
     return std::prev(it)->second;
   }
+  /// 併合して時刻を 1 進め、新しい時刻を返す。O(log n)
   int merge(int a, int b) {
     t++;
     a = leader(a), b = leader(b);
@@ -67,6 +75,7 @@ struct PartiallyPersistentDSU {
   }
 };
 
+/// 永続 Union-Find（版ごとの状態を残す）
 struct PersistentDSU {
   // 永続配列: 葉が値（親、根なら -サイズ）の完全二分木。節点は {左, 右, 値}
   struct Node {
@@ -76,6 +85,7 @@ struct PersistentDSU {
   std::vector<Node> pool;
   std::vector<int> roots;
 
+  /// n 個の単点集合を版 0 として作る。O(n)
   explicit PersistentDSU(int n_) : n(n_) {
     while (sz < n) sz <<= 1;
     roots.push_back(build(0, sz));
@@ -128,7 +138,9 @@ struct PersistentDSU {
     }
     return cur;
   }
+  /// 版の数を返す。O(1)
   int versions() const { return static_cast<int>(roots.size()); }
+  /// 版 ver の代表元を返す。O(log² n)
   int leader(int ver, int v) const {
     const int root = roots[static_cast<std::size_t>(ver)];
     while (true) {
@@ -137,8 +149,11 @@ struct PersistentDSU {
       v = p;
     }
   }
+  /// 版 ver で同じ成分か。O(log² n)
   bool same(int ver, int a, int b) const { return leader(ver, a) == leader(ver, b); }
+  /// 版 ver の成分の大きさを返す。O(log² n)
   int size(int ver, int v) const { return -get(roots[static_cast<std::size_t>(ver)], leader(ver, v)); }
+  /// 版 ver で a, b を併合した新しい版の番号を返す。O(log² n)
   int merge(int ver, int a, int b) {
     int root = roots[static_cast<std::size_t>(ver)];
     a = leader(ver, a), b = leader(ver, b);
@@ -153,10 +168,12 @@ struct PersistentDSU {
   }
 };
 
+/// 区間どうしをまとめて併合する Union-Find
 struct RangeParallelDSU {
   int n;
   std::vector<DSU> lv;  // lv[k] は [i, i + 2^k) 同士の対応
 
+  /// n 個の単点集合で作る。O(n log n)
   explicit RangeParallelDSU(int n_) : n(n_) {
     int k = 1;
     while ((1 << k) <= n) k++;
@@ -179,6 +196,7 @@ struct RangeParallelDSU {
       }
     }
   }
+  /// 全 i < len で a+i と b+i を併合し、別成分だった組ごとに f(x, y) を呼ぶ。全体 O((n log n + q) α(n))
   template <typename F>
   void merge(int a, int b, int len, F f) {
     assert(0 <= len && 0 <= a && a + len <= n && 0 <= b && b + len <= n);
@@ -188,20 +206,27 @@ struct RangeParallelDSU {
     merge_level(k, a, b, f);
     merge_level(k, a + len - (1 << k), b + len - (1 << k), f);
   }
+  /// 全 i < len で a+i と b+i を併合する
   void merge(int a, int b, int len) {
     merge(a, b, len, [](int, int) {});
   }
+  /// 代表元を返す。償却 O(α(n))
   int leader(int v) { return lv[0].leader(v); }
+  /// 同じ成分か。償却 O(α(n))
   bool same(int a, int b) { return lv[0].same(a, b); }
+  /// 成分の大きさを返す。償却 O(α(n))
   int size(int v) { return lv[0].size(v); }
+  /// 成分の数を返す。O(1)
   int count() const { return lv[0].count(); }
 };
 
+/// 辺を順に併合したときの併合木（Union-Find 木）
 struct UnionFindTree {
   int n;
   std::vector<int> parent, time, depth;  // 併合木（葉 0..n-1、内部節点 n..）。time は内部節点を作った辺の添字
   std::vector<std::vector<int>> up;
 
+  /// edges を順に併合して作る。O(n log n + m α(n))
   UnionFindTree(int n_, const std::vector<std::pair<int, int>>& edges) : n(n_) {
     const std::size_t N = static_cast<std::size_t>(n);
     DSU d(n);
@@ -232,6 +257,7 @@ struct UnionFindTree {
       up.push_back(std::move(nx));
     }
   }
+  /// u と v が初めて同じ成分になった辺の添字を返す（u == v は −1、別のままなら −2）。O(log n)
   int first_time(int u, int v) const {
     if (u == v) return -1;
     if (depth[static_cast<std::size_t>(u)] < depth[static_cast<std::size_t>(v)]) std::swap(u, v);
@@ -250,6 +276,7 @@ struct UnionFindTree {
   }
 };
 
+/// 辺の追加・削除と連結性の質問をオフラインで処理する（質問で on_query(i, dsu)）。O(q log q log n)
 template <typename F>
 void offline_dynamic_connectivity(int n, const std::vector<std::tuple<int, int, int>>& ops, F on_query) {
   const int q = static_cast<int>(ops.size());

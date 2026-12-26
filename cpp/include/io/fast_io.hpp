@@ -21,6 +21,7 @@
 
 namespace amentorimaru {
 
+/// fread でまとめて読む高速入力
 struct FastInput {
   static constexpr std::size_t BUF = 1 << 16;
   std::FILE* fp;
@@ -28,6 +29,7 @@ struct FastInput {
   std::size_t pos = 0, len = 0;
   bool ended = false;
 
+  /// ファイル f から読む入力を作る
   explicit FastInput(std::FILE* f = stdin) : fp(f) {}
 
   int peek() {
@@ -50,8 +52,10 @@ struct FastInput {
     if (c < 0) ended = true;
     return c;
   }
+  /// 入力が尽きたか。O(1)
   bool eof() const { return ended; }
 
+  /// 空白区切りの 1 語を読む。O(長さ)
   std::string word() {
     std::string s;
     if (skip() < 0) return s;
@@ -60,6 +64,7 @@ struct FastInput {
     return s;
   }
 
+  /// 整数（128 bit 可）・char・string・浮動小数点を 1 つ読む（尽きたら 0 か空）。O(長さ)
   template <typename T>
   T read() {
     if constexpr (std::is_same<T, char>::value) {
@@ -88,29 +93,35 @@ struct FastInput {
     }
   }
 
+  /// in(a, b, ...) で順に読む
   template <typename... T>
   void operator()(T&... xs) {
     ((xs = read<T>()), ...);
   }
 };
 
+/// バッファにためて書く高速出力（破棄時か flush で書き出す）
 struct FastOutput {
   static constexpr std::size_t BUF = 1 << 16;
   std::FILE* fp;
   char buf[BUF];
   std::size_t len = 0;
+  /// 浮動小数点の小数点以下の桁数（既定 15）
   int precision = 15;
 
+  /// ファイル f に書く出力を作る
   explicit FastOutput(std::FILE* f = stdout) : fp(f) {}
   ~FastOutput() { flush(); }
   FastOutput(const FastOutput&) = delete;
   FastOutput& operator=(const FastOutput&) = delete;
 
+  /// ためた内容を書き出す
   void flush() {
     std::fwrite(buf, 1, len, fp);
     len = 0;
     std::fflush(fp);
   }
+  /// 1 文字書く。O(1)
   void put(char c) {
     if (len == BUF) flush();
     buf[len++] = c;
@@ -119,6 +130,7 @@ struct FastOutput {
     for (std::size_t i = 0; i < n; i++) put(s[i]);
   }
 
+  /// 値を 1 つ書く（整数・文字・文字列・浮動小数点）。O(長さ)
   template <typename T>
   void write(const T& x) {
     if constexpr (std::is_same<T, char>::value) {
@@ -151,6 +163,7 @@ struct FastOutput {
     }
   }
 
+  /// out(a, b, ...) で空白区切りに書いて改行する
   template <typename... T>
   void operator()(const T&... xs) {
     std::size_t i = 0;
@@ -159,7 +172,9 @@ struct FastOutput {
   }
 };
 
+/// stdin 用の共有入力（std::cin と混ぜない）
 inline FastInput fast_in;
+/// stdout 用の共有出力（std::cout と混ぜるなら先に flush）
 inline FastOutput fast_out;
 
 }  // namespace amentorimaru

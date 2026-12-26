@@ -131,7 +131,7 @@ int main() {
       for (long long x = r[0]; x < r[2]; x++) for (long long y = r[1]; y < r[3]; y++) cells.insert({x, y});
     assert(A::union_area(small) == static_cast<long long>(cells.size()));
   }
-  {  // MULTI-11：キー型はそのまま、重みだけ 64 bit で集計（NEXT.md 第2回 4）
+  {  // MULTI-11：キー型はそのまま、重みだけ 64 bit で集計
     std::vector<int> keys{1, 2}, weights{2000000000, 2000000000};
     A::WeightedWaveletMatrix wm(keys, weights);
     static_assert(std::is_same_v<decltype(wm), A::WeightedWaveletMatrix<int, long long>>);

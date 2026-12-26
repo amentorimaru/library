@@ -28,6 +28,7 @@ template <typename T>
 struct is_tuple_like<T, std::void_t<decltype(std::tuple_size<T>::value)>> : std::true_type {};
 }  // namespace detail
 
+/// 整数・文字列・pair・tuple・コンテナ（入れ子可）を {a, b, ...} 形式で os に書く。O(要素数)
 template <typename T>
 void debug_print(std::ostream& os, const T& x) {
   if constexpr (std::is_same<T, std::string>::value || std::is_convertible<const T&, const char*>::value) {
@@ -62,6 +63,7 @@ void debug_print(std::ostream& os, const T& x) {
   }
 }
 
+/// v[l..r) を添字付きで書く（l, r は範囲内に切り詰める）。O(r − l)
 template <typename C>
 void debug_range(const C& v, long long l, long long r, std::ostream& os = std::cerr) {
   const long long n = static_cast<long long>(std::size(v));
@@ -103,6 +105,7 @@ void debug_names(std::ostream& os, const char* names, const T& x, const Rest&...
 }  // namespace amentorimaru
 
 #ifdef LOCAL
+/// LOCAL 定義時だけ「x = 値」を標準エラーに書く（未定義なら何もしない）
 #define AM_DEBUG(...) ::amentorimaru::detail::debug_names(std::cerr, #__VA_ARGS__, __VA_ARGS__)
 #else
 #define AM_DEBUG(...) ((void)0)

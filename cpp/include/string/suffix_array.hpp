@@ -20,6 +20,7 @@
 
 namespace amentorimaru {
 
+/// 接尾辞配列（辞書順に並べた接尾辞の開始位置）を返す。O(n log n)
 template <typename S>
 std::vector<int> suffix_array(const S& s) {
   const int n = static_cast<int>(s.size());
@@ -59,6 +60,7 @@ std::vector<int> suffix_array(const S& s) {
   return sa;
 }
 
+/// 隣り合う接尾辞の LCP 配列を返す。O(n)
 template <typename S>
 std::vector<int> lcp_array(const S& s, const std::vector<int>& sa) {
   const int n = static_cast<int>(s.size());
@@ -78,18 +80,22 @@ std::vector<int> lcp_array(const S& s, const std::vector<int>& sa) {
   return lcp;
 }
 
+/// 接尾辞配列・順位・LCP と、任意の 2 接尾辞の LCP
 struct SuffixLCP {
   struct Min {
     int operator()(int a, int b) const { return a < b ? a : b; }
   };
   int n;
+  /// 接尾辞配列 sa、順位 rank、LCP 配列 lcp
   std::vector<int> sa, rank, lcp;
   SparseTable<int, Min> st;
+  /// s から作る。O(n log n)
   template <typename S>
   explicit SuffixLCP(const S& s)
       : n(static_cast<int>(s.size())), sa(suffix_array(s)), rank(s.size()), lcp(lcp_array(s, sa)), st(lcp, Min()) {
     for (int i = 0; i < n; i++) rank[static_cast<std::size_t>(sa[static_cast<std::size_t>(i)])] = i;
   }
+  /// s[i..] と s[j..] の最長共通接頭辞長を返す。O(1)
   int lcp_of(int i, int j) const {
     assert(0 <= i && i < n && 0 <= j && j < n);
     if (i == j) return n - i;

@@ -40,10 +40,13 @@
 
 namespace amentorimaru {
 
+/// 部分文字列どうしの辞書順比較
 struct SubstringCompare {
   SuffixLCP q;
+  /// s から作る。O(n log n)
   template <typename S>
   explicit SubstringCompare(const S& s) : q(s) {}
+  /// s[l1, r1) と s[l2, r2) を比べて −1 / 0 / 1 を返す。O(1)
   int compare(int l1, int r1, int l2, int r2) const {
     const int a = r1 - l1, b = r2 - l2;
     int l = (a == 0 || b == 0) ? 0 : std::min({q.lcp_of(l1, l2), a, b});
@@ -54,6 +57,7 @@ struct SubstringCompare {
   }
 };
 
+/// 異なる空でない部分文字列の個数を返す。O(n log n)
 template <typename S>
 long long count_distinct_substrings(const S& s) {
   const long long n = static_cast<long long>(s.size());
@@ -65,10 +69,12 @@ long long count_distinct_substrings(const S& s) {
   return res;
 }
 
+/// Suffix Automaton
 struct SuffixAutomaton {
   int sigma, base;
   std::vector<int> len, link, nxt;  // nxt[v * sigma + c]
   int last = 0;
+  /// s から作る。O(n σ)
   SuffixAutomaton(const std::string& s, int sigma_ = 26, int base_ = 'a') : sigma(sigma_), base(base_) {
     new_node(0, -1);
     for (char ch : s) extend(static_cast<int>(static_cast<unsigned char>(ch)) - base);
@@ -80,6 +86,7 @@ struct SuffixAutomaton {
   }
   int& go(int v, int c) { return nxt[static_cast<std::size_t>(v) * static_cast<std::size_t>(sigma) + static_cast<std::size_t>(c)]; }
   int go(int v, int c) const { return nxt[static_cast<std::size_t>(v) * static_cast<std::size_t>(sigma) + static_cast<std::size_t>(c)]; }
+  /// 末尾に文字 c（0 始まりの番号）を加える。O(σ) 償却
   void extend(int c) {
     assert(0 <= c && c < sigma);
     int cur = new_node(len[static_cast<std::size_t>(last)] + 1, 0);
@@ -98,6 +105,7 @@ struct SuffixAutomaton {
     }
     last = cur;
   }
+  /// t が部分文字列か。O(|t|)
   bool contains(const std::string& t) const {
     int v = 0;
     for (char ch : t) {
@@ -108,11 +116,13 @@ struct SuffixAutomaton {
     }
     return true;
   }
+  /// 異なる空でない部分文字列の個数を返す。O(状態数)
   long long distinct_substrings() const {
     long long r = 0;
     for (std::size_t v = 1; v < len.size(); v++) r += len[v] - len[static_cast<std::size_t>(link[v])];
     return r;
   }
+  /// t との最長共通部分文字列 {長さ, t 側の終了位置} を返す。O(|t|)
   std::pair<int, int> longest_common_substring(const std::string& t) const {
     int v = 0, l = 0, best = 0, end = 0;
     for (int i = 0; i < static_cast<int>(t.size()); i++) {
@@ -129,8 +139,10 @@ struct SuffixAutomaton {
   }
 };
 
+/// 接尾辞配列と LCP から作る圧縮接尾辞木
 template <typename S>
 struct SuffixTree {
+  /// 節点（文字数 depth、接尾辞配列上の範囲 [l, r)、親 parent、子 children）
   struct Node {
     int depth, l, r, parent;
     std::vector<int> children;
@@ -138,6 +150,7 @@ struct SuffixTree {
   S s;
   std::vector<int> sa, lcp;
   std::vector<Node> nodes;
+  /// s から作る。O(n log n)
   explicit SuffixTree(const S& s_) : s(s_), sa(suffix_array(s_)), lcp(lcp_array(s_, sa)) {
     const int n = static_cast<int>(s.size());
     nodes.push_back({0, 0, n, -1, {}});
@@ -180,6 +193,7 @@ struct SuffixTree {
   }
   // 節点 v の depth 文字目（0 始まり）
   auto char_at(int v, int d) const { return s[static_cast<std::size_t>(sa[static_cast<std::size_t>(nodes[static_cast<std::size_t>(v)].l)] + d)]; }
+  /// t で始まる接尾辞の接尾辞配列上の範囲 {l, r} を返す。O(|t| log σ)
   std::pair<int, int> find(const S& t) const {
     int v = 0, d = 0;
     const int m = static_cast<int>(t.size());
@@ -203,6 +217,7 @@ struct SuffixTree {
     }
     return {nodes[static_cast<std::size_t>(v)].l, nodes[static_cast<std::size_t>(v)].r};
   }
+  /// t の出現位置を昇順に返す。O(|t| log σ + 出力数)
   std::vector<int> occurrences(const S& t) const {
     auto [l, r] = find(t);
     std::vector<int> res(sa.begin() + l, sa.begin() + r);
@@ -211,7 +226,9 @@ struct SuffixTree {
   }
 };
 
+/// 回文木（Eertree）
 struct PalindromicTree {
+  /// 節点（長さ len、最長の真の回文接尾辞 link、遷移 next、末尾として現れた回数 count）
   struct Node {
     int len, link;
     std::map<int, int> next;
@@ -220,6 +237,7 @@ struct PalindromicTree {
   std::vector<Node> nodes;
   std::vector<int> s;
   int last = 1;
+  /// 空の回文木を作る
   PalindromicTree() {
     nodes.push_back({-1, 0, {}, 0});  // 0: 長さ -1 の根
     nodes.push_back({0, 0, {}, 0});   // 1: 空回文
@@ -233,6 +251,7 @@ struct PalindromicTree {
       v = nodes[static_cast<std::size_t>(v)].link;
     }
   }
+  /// 末尾に文字 c を加え、新しい回文ができたら true。償却 O(log σ)
   bool add(int c) {
     s.push_back(c);
     int p = find(last);
@@ -254,8 +273,10 @@ struct PalindromicTree {
     last = v;
     return true;
   }
+  /// 異なる回文の個数を返す。O(1)
   int distinct() const { return static_cast<int>(nodes.size()) - 2; }
   // 各節点の出現回数（接尾辞リンクに沿って足し上げる）
+  /// 各回文の出現回数を返す。O(節点数)
   std::vector<long long> total_counts() const {
     std::vector<long long> c(nodes.size());
     for (std::size_t i = 0; i < nodes.size(); i++) c[i] = nodes[i].count;
@@ -264,6 +285,7 @@ struct PalindromicTree {
   }
 };
 
+/// 極大反復（runs）{最小周期 p, l, r} の列を返す。O(n log n)
 template <typename S>
 std::vector<std::tuple<int, int, int>> runs(const S& s) {
   const int n = static_cast<int>(s.size());
@@ -300,6 +322,7 @@ std::vector<std::tuple<int, int, int>> runs(const S& s) {
   return res;
 }
 
+/// Lyndon 分解の境界の列を返す。O(n)
 template <typename S>
 std::vector<int> lyndon_factorization(const S& s) {
   const int n = static_cast<int>(s.size());
@@ -317,6 +340,7 @@ std::vector<int> lyndon_factorization(const S& s) {
   return res;
 }
 
+/// pat の wc を任意の 1 文字としたときの一致位置を返す。O(nm)
 inline std::vector<int> wildcard_match(const std::string& text, const std::string& pat, char wc = '?') {
   std::vector<int> res;
   const std::size_t n = text.size(), m = pat.size();
@@ -329,6 +353,7 @@ inline std::vector<int> wildcard_match(const std::string& text, const std::strin
   return res;
 }
 
+/// text と pat の両方の wc を任意の 1 文字としたときの一致位置を返す（乱択）。O((n + m) log(n + m))
 inline std::vector<int> wildcard_match_fft(const std::string& text, const std::string& pat, char wc = '?') {
   using mint = modint998244353;
   const std::size_t n = text.size(), m = pat.size();

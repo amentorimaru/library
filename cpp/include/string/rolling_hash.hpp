@@ -36,10 +36,12 @@ inline std::uint64_t random_base(std::uint64_t salt) {
 }
 }  // namespace detail
 
+/// Rolling Hash（法 2^61 − 1）
 struct RollingHash {
   std::uint64_t base;
   std::vector<std::uint64_t> h, pw;
 
+  /// 文字列か整数列 s から作る（別の文字列と比べるときは base を共有する）。O(n)
   template <typename S>
   explicit RollingHash(const S& s, std::uint64_t base_ = 0) : base(base_ ? base_ : default_base()), h(s.size() + 1, 0), pw(s.size() + 1, 1) {
     for (std::size_t i = 0; i < s.size(); i++) {
@@ -52,12 +54,16 @@ struct RollingHash {
     static const std::uint64_t b = detail::random_base(1);
     return b;
   }
+  /// 長さを返す。O(1)
   int size() const { return static_cast<int>(h.size()) - 1; }
+  /// [l, r) のハッシュを返す。O(1)
   std::uint64_t get(int l, int r) const {
     assert(0 <= l && l <= r && r <= size());
     return detail::hash_sub(h[static_cast<std::size_t>(r)], detail::hash_mul(h[static_cast<std::size_t>(l)], pw[static_cast<std::size_t>(r - l)]));
   }
+  /// 同じ長さの 2 区間のハッシュが一致するか。O(1)
   bool same(int l1, int r1, int l2, int r2) const { return r1 - l1 == r2 - l2 && get(l1, r1) == get(l2, r2); }
+  /// s[i..] と s[j..] の最長共通接頭辞長を返す。O(log n)
   int lcp(int i, int j) const {
     int lo = 0, hi = std::min(size() - i, size() - j) + 1;
     while (hi - lo > 1) {
@@ -68,12 +74,14 @@ struct RollingHash {
   }
 };
 
+/// 二次元 Rolling Hash
 struct RollingHash2D {
   int H = 0, W = 0;
   std::uint64_t br, bc;
   std::vector<std::vector<std::uint64_t>> h;
   std::vector<std::uint64_t> pr, pc;
 
+  /// 盤面 g から作る。O(HW)
   template <typename G>
   explicit RollingHash2D(const G& g, std::uint64_t br_ = 0, std::uint64_t bc_ = 0)
       : H(static_cast<int>(g.size())), W(g.empty() ? 0 : static_cast<int>(g[0].size())),
@@ -102,6 +110,7 @@ struct RollingHash2D {
     static const std::uint64_t b = detail::random_base(3);
     return b;
   }
+  /// 矩形 [r0, r1) × [c0, c1) のハッシュを返す。O(1)
   std::uint64_t get(int r0, int c0, int r1, int c1) const {
     assert(0 <= r0 && r0 <= r1 && r1 <= H && 0 <= c0 && c0 <= c1 && c1 <= W);
     auto R0 = static_cast<std::size_t>(r0), R1 = static_cast<std::size_t>(r1), C0 = static_cast<std::size_t>(c0), C1 = static_cast<std::size_t>(c1);

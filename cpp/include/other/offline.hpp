@@ -48,6 +48,7 @@ namespace offline_detail {
 inline std::size_t z(int x) { return static_cast<std::size_t>(x); }
 }  // namespace offline_detail
 
+/// (x, y)（0 <= x, y < 2^b）の Hilbert 曲線上の順位を返す。O(b)
 inline std::uint64_t hilbert_order(std::uint64_t x, std::uint64_t y, int b) {
   std::uint64_t d = 0;
   for (std::uint64_t s = std::uint64_t(1) << (b - 1); s > 0; s >>= 1) {
@@ -62,12 +63,14 @@ inline std::uint64_t hilbert_order(std::uint64_t x, std::uint64_t y, int b) {
   return d;
 }
 
+/// 平方分割（点更新・区間積）
 template <typename S, typename Op>
 struct SqrtDecomposition {
   int n = 0, bs = 1;
   std::vector<S> a, blk;
   Op op;
   S e;
+  /// 列 v、結合的な op、単位元 e から作る。O(n)
   SqrtDecomposition(const std::vector<S>& v, Op op_, S e_) : n(static_cast<int>(v.size())), a(v), op(op_), e(e_) {
     while (bs * bs < n) bs++;
     blk.assign(offline_detail::z((n + bs - 1) / bs), e);
@@ -78,11 +81,14 @@ struct SqrtDecomposition {
     for (int i = b * bs; i < std::min(n, (b + 1) * bs); i++) s = op(s, a[offline_detail::z(i)]);
     blk[offline_detail::z(b)] = s;
   }
+  /// a[i] = x にする。O(√n)
   void set(int i, S x) {
     a[offline_detail::z(i)] = x;
     rebuild(i / bs);
   }
+  /// a[i] を返す。O(1)
   S get(int i) const { return a[offline_detail::z(i)]; }
+  /// op(a[l], …, a[r−1]) を返す。O(√n)
   S prod(int l, int r) const {
     S s = e;
     while (l < r && l % bs) s = op(s, a[offline_detail::z(l++)]);
@@ -92,11 +98,14 @@ struct SqrtDecomposition {
   }
 };
 
+/// Mo 法（区間質問をまとめて処理する）
 struct Mo {
   int n = 0;
   std::vector<std::pair<int, int>> qs;
   bool hilbert = false;
+  /// 長さ n で作る（hilbert = true で Hilbert 順）
   explicit Mo(int n_, bool hilbert_ = false) : n(n_), hilbert(hilbert_) {}
+  /// 質問 [l, r) を追加する。O(1)
   void add(int l, int r) {
     assert(0 <= l && l <= r && r <= n);
     qs.push_back({l, r});
@@ -123,6 +132,7 @@ struct Mo {
     });
     return ord;
   }
+  /// 窓を左右別の追加・削除関数で動かし、各質問で out(質問番号) を呼ぶ。O((n + q)√n) 回の移動
   template <typename AL, typename AR, typename EL, typename ER, typename O>
   void run(AL add_left, AR add_right, EL erase_left, ER erase_right, O out) const {
     int l = 0, r = 0;
@@ -135,21 +145,26 @@ struct Mo {
       out(qi);
     }
   }
+  /// 左右の区別が無い追加・削除で run する
   template <typename A, typename E, typename O>
   void run(A add_, E erase_, O out) const {
     run(add_, add_, erase_, erase_, out);
   }
 };
 
+/// 更新付き Mo 法
 struct MoWithUpdates {
   int n = 0, updates = 0;
   std::vector<std::tuple<int, int, int>> qs;  // l, r, t
+  /// 長さ n で作る
   explicit MoWithUpdates(int n_) : n(n_) {}
+  /// 質問 [l, r)（それまでの更新 t 個を適用した時点）を追加する。O(1)
   void add_query(int l, int r, int t) {
     assert(0 <= l && l <= r && r <= n && 0 <= t);
     qs.push_back({l, r, t});
     updates = std::max(updates, t);
   }
+  /// add・erase・update(k, L, R)・out を呼びながら全質問を処理する。O(n^(5/3)) 回の移動
   template <typename A, typename E, typename U, typename O>
   void run(A add_, E erase_, U update, O out) const {
     const std::size_t q = qs.size();
@@ -179,14 +194,18 @@ struct MoWithUpdates {
   }
 };
 
+/// 削除を使わない rollback Mo 法
 struct RollbackMo {
   int n = 0;
   std::vector<std::pair<int, int>> qs;
+  /// 長さ n で作る
   explicit RollbackMo(int n_) : n(n_) {}
+  /// 質問 [l, r) を追加する。O(1)
   void add(int l, int r) {
     assert(0 <= l && l <= r && r <= n);
     qs.push_back({l, r});
   }
+  /// 追加・snapshot・rollback・out を呼びながら全質問を処理する。O((n + q)√n) 回の追加
   template <typename AL, typename AR, typename SN, typename RB, typename O>
   void run(AL add_left, AR add_right, SN snapshot, RB rollback, O out) const {
     const std::size_t q = qs.size();
@@ -220,11 +239,13 @@ struct RollbackMo {
   }
 };
 
+/// 木上の Mo 法（パス上の頂点集合）
 struct TreeMo {
   int n = 0;
   std::vector<int> in, out, euler, depth, par;
   std::vector<std::vector<int>> up;
   std::vector<std::pair<int, int>> qs;
+  /// 木 g と根から作る。O(n log n)
   template <typename T>
   explicit TreeMo(const Graph<T>& g, int root = 0) : n(g.size()) {
     in.assign(offline_detail::z(n), 0), out.assign(offline_detail::z(n), 0), depth.assign(offline_detail::z(n), 0), par.assign(offline_detail::z(n), root);
@@ -255,6 +276,7 @@ struct TreeMo {
     for (int k = 1; k < lg; k++)
       for (int v = 0; v < n; v++) up[offline_detail::z(k)][offline_detail::z(v)] = up[offline_detail::z(k - 1)][offline_detail::z(up[offline_detail::z(k - 1)][offline_detail::z(v)])];
   }
+  /// LCA を返す。O(log n)
   int lca(int u, int v) const {
     if (depth[offline_detail::z(u)] < depth[offline_detail::z(v)]) std::swap(u, v);
     int d = depth[offline_detail::z(u)] - depth[offline_detail::z(v)];
@@ -266,7 +288,9 @@ struct TreeMo {
         u = up[offline_detail::z(k)][offline_detail::z(u)], v = up[offline_detail::z(k)][offline_detail::z(v)];
     return par[offline_detail::z(u)];
   }
+  /// 頂点対 (u, v) のパスの質問を追加する。O(1)
   void add(int u, int v) { qs.push_back({u, v}); }
+  /// toggle(v) で頂点の有無を反転しながら、各質問で out(質問番号) を呼ぶ。O((n + q)√n)
   template <typename Tg, typename O>
   void run(Tg toggle, O out_) const {
     Mo mo(static_cast<int>(euler.size()));
@@ -292,6 +316,7 @@ struct TreeMo {
   }
 };
 
+/// 並列二分探索。各質問 i が真になる最小の更新数 k を返す（無ければ t + 1）。apply は O(t log t) 回
 template <typename I, typename Ap, typename Ch>
 std::vector<int> parallel_binary_search(int q, int t, I init, Ap apply, Ch check) {
   // 答えは [lo, hi] にあり、hi = t + 1 は「真にならない」
@@ -318,6 +343,7 @@ std::vector<int> parallel_binary_search(int q, int t, I init, Ap apply, Ch check
   return lo;
 }
 
+/// [l, m) から [m, r) への寄与を solve(l, m, r) で求める分割統治の順に呼ぶ。O(n log n) 回の範囲
 template <typename F>
 void cdq(int n, F solve) {
   auto rec = [&](auto&& self, int l, int r) -> void {
@@ -330,6 +356,7 @@ void cdq(int n, F solve) {
   rec(rec, 0, n);
 }
 
+/// 各点について 3 座標すべてが以下の他の点の個数を返す。O(n log² n)
 template <typename T>
 std::vector<int> dominance_count_3d(const std::vector<std::array<T, 3>>& pts) {
   const std::size_t n = pts.size();
@@ -391,14 +418,17 @@ std::vector<int> dominance_count_3d(const std::vector<std::array<T, 3>>& pts) {
   return ans;
 }
 
+/// 時間軸 Segment Tree（区間で有効な操作を巻き戻しで処理する）
 template <typename Op>
 struct TimelineSegTree {
   int t = 0, sz = 1;
   std::vector<std::vector<Op>> nd;
+  /// 時刻 [0, t) で作る
   explicit TimelineSegTree(int t_) : t(t_) {
     while (sz < t) sz <<= 1;
     nd.assign(offline_detail::z(2 * sz), {});
   }
+  /// 時刻 [l, r) に有効な操作 op を登録する。O(log t)
   void add(int l, int r, const Op& op) {
     assert(0 <= l && l <= r && r <= t);
     for (l += sz, r += sz; l < r; l >>= 1, r >>= 1) {
@@ -406,6 +436,7 @@ struct TimelineSegTree {
       if (r & 1) nd[offline_detail::z(--r)].push_back(op);
     }
   }
+  /// apply・undo しながら各時刻で leaf(time) を呼ぶ。O(q log t) 回の apply
   template <typename A, typename U, typename L>
   void run(A apply, U undo, L leaf) const {
     auto rec = [&](auto&& self, int k, int nl) -> void {
@@ -424,6 +455,7 @@ struct TimelineSegTree {
   }
 };
 
+/// 区間を座標順に開始・終了し、隣り合う座標の間で between を呼ぶ。O(n log n)
 template <typename T, typename St, typename En, typename Bt>
 void plane_sweep(const std::vector<std::pair<T, T>>& intervals, St on_start, En on_end, Bt between) {
   std::vector<std::tuple<T, int, int>> ev;  // 座標, 0 = 終了 / 1 = 開始, 番号
@@ -440,6 +472,7 @@ void plane_sweep(const std::vector<std::pair<T, T>>& intervals, St on_start, En 
   }
 }
 
+/// 同時に重なる最大個数とその座標を返す。O(n log n)
 template <typename T>
 std::pair<int, T> max_overlap(const std::vector<std::pair<T, T>>& intervals) {
   int cur = 0;

@@ -31,7 +31,7 @@
 // - closest_pair(ps)  {距離の 2 乗, i, j}（2 点以上、i != j）。分割統治で O(n log n)。座標が完全に一致する 2 点を
 //   見つけた時点で打ち切るので、同一点が多数あっても O(n log n)（実数の近似一致は距離 0 にしない）
 // - lattice_points(poly)  整数座標の単純多角形の {内部の格子点数, 境界の格子点数}。O(n log C)
-// 型の既定（guide/types.md）: Point2<T> の T を省略すると long long。Point2 p{50000, 0} は C++17・C++20 とも Point2<long long>、
+// 型の既定: Point2<T> の T を省略すると long long。Point2 p{50000, 0} は C++17・C++20 とも Point2<long long>、
 // Point2 p{0.5, 1} は PointD（std::common_type で決めた共通型に default_sum_t をかける（整数だけなら long long、double を含めば double、float だけなら float、long double を含めば long double））。
 
 #include <algorithm>
@@ -50,17 +50,21 @@
 
 namespace amentorimaru {
 
+/// 実数の比較に使う誤差
 constexpr double geo_eps = 1e-9;
 
+/// 符号 −1 / 0 / 1 を返す（浮動小数点は geo_eps で 0 判定）。O(1)
 template <typename T>
 int sgn(T x) {
   if constexpr (std::is_floating_point_v<T>) return x < -geo_eps ? -1 : x > geo_eps ? 1 : 0;
   else return x < 0 ? -1 : x > 0 ? 1 : 0;
 }
 
+/// 平面の点・ベクトル（整数は厳密、浮動小数点は誤差つき比較）
 template <typename T = long long>
 struct Point2 {
   T x = T(), y = T();
+  /// ベクトルの和・差・スカラー倍 + − * / と複合代入。O(1)
   Point2 operator+(const Point2& o) const { return {x + o.x, y + o.y}; }
   Point2 operator-(const Point2& o) const { return {x - o.x, y - o.y}; }
   Point2 operator-() const { return {-x, -y}; }
@@ -68,9 +72,11 @@ struct Point2 {
   Point2 operator/(T k) const { return {x / k, y / k}; }
   Point2& operator+=(const Point2& o) { return *this = *this + o; }
   Point2& operator-=(const Point2& o) { return *this = *this - o; }
+  /// 等しいか（浮動小数点は各座標の差が geo_eps 以内）。O(1)
   bool operator==(const Point2& o) const { return sgn(x - o.x) == 0 && sgn(y - o.y) == 0; }
   bool operator!=(const Point2& o) const { return !(*this == o); }
   // 整列用の厳密な辞書順（誤差を許さない。有限座標なら厳密弱順序）。誤差込みの一致は == か approx_same
+  /// (x, y) の厳密な辞書順。O(1)
   bool operator<(const Point2& o) const { return x < o.x || (!(o.x < x) && y < o.y); }
 };
 // 初期値からの推論（C++17・C++20 共通）。int だけなら long long、double を含めば double。明示した Point2<int> はそのまま。
@@ -79,33 +85,41 @@ template <typename U>
 Point2(U, U) -> Point2<default_coord_t<U>>;
 template <typename U, typename V>
 Point2(U, V) -> Point2<default_coord_t<U, V>>;
+/// 浮動小数点の点
 using PointD = Point2<double>;
 
+/// 内積を返す。O(1)
 template <typename T>
 T dot(const Point2<T>& a, const Point2<T>& b) {
   return a.x * b.x + a.y * b.y;
 }
+/// 外積を返す。O(1)
 template <typename T>
 T cross(const Point2<T>& a, const Point2<T>& b) {
   return a.x * b.y - a.y * b.x;
 }
+/// 長さの 2 乗を返す。O(1)
 template <typename T>
 T norm2(const Point2<T>& a) {
   return dot(a, a);
 }
+/// 長さを返す。O(1)
 template <typename T>
 double abs(const Point2<T>& a) {
   return std::sqrt(static_cast<double>(norm2(a)));
 }
+/// PointD に変換する。O(1)
 template <typename T>
 PointD to_double(const Point2<T>& p) {
   return {static_cast<double>(p.x), static_cast<double>(p.y)};
 }
 
+/// a → b → c が左折 1、右折 −1、一直線 0。O(1)
 template <typename T>
 int orientation(const Point2<T>& a, const Point2<T>& b, const Point2<T>& c) {
   return sgn(cross(b - a, c - a));
 }
+/// AOJ 流の向き（左 1、右 −1、a の手前 2、b の先 −2、線分上 0）。O(1)
 template <typename T>
 int ccw(const Point2<T>& a, const Point2<T>& b, const Point2<T>& c) {
   Point2<T> u = b - a, v = c - a;
@@ -116,6 +130,7 @@ int ccw(const Point2<T>& a, const Point2<T>& b, const Point2<T>& c) {
   return 0;
 }
 
+/// 偏角の昇順に並べた添字を返す。O(n log n)
 template <typename T>
 std::vector<int> arg_sort(const std::vector<Point2<T>>& ps) {
   std::vector<int> idx(ps.size());
@@ -148,35 +163,41 @@ std::vector<int> arg_sort(const std::vector<Point2<T>>& ps) {
   return idx;
 }
 
+/// 原点中心に theta 回転した点を返す。O(1)
 template <typename T>
 PointD rotate(const Point2<T>& p, double theta) {
   double c = std::cos(theta), s = std::sin(theta);
   double x = static_cast<double>(p.x), y = static_cast<double>(p.y);
   return {x * c - y * s, x * s + y * c};
 }
+/// 直線 ab への垂線の足を返す。O(1)
 template <typename T>
 PointD projection(const Point2<T>& p, const Point2<T>& a, const Point2<T>& b) {
   PointD A = to_double(a), d = to_double(b) - A, q = to_double(p) - A;
   double t = dot(q, d) / norm2(d);
   return A + d * t;
 }
+/// 直線 ab に関する鏡像を返す。O(1)
 template <typename T>
 PointD reflection(const Point2<T>& p, const Point2<T>& a, const Point2<T>& b) {
   PointD h = projection(p, a, b);
   return h * 2.0 - to_double(p);
 }
 
+/// 直線 ab と cd が平行か。O(1)
 template <typename T>
 bool lines_parallel(const Point2<T>& a, const Point2<T>& b, const Point2<T>& c, const Point2<T>& d) {
   return sgn(cross(b - a, d - c)) == 0;
 }
 
+/// 線分 ab と cd が交わるか（inclusive = false で接触を除く）。O(1)
 template <typename T>
 bool segments_intersect(const Point2<T>& a, const Point2<T>& b, const Point2<T>& c, const Point2<T>& d, bool inclusive = true) {
   if (inclusive) return ccw(a, b, c) * ccw(a, b, d) <= 0 && ccw(c, d, a) * ccw(c, d, b) <= 0;
   return orientation(a, b, c) * orientation(a, b, d) < 0 && orientation(c, d, a) * orientation(c, d, b) < 0;
 }
 
+/// 直線どうしの交点を返す（平行なら nullopt）。O(1)
 template <typename T>
 std::optional<PointD> line_intersection(const Point2<T>& a, const Point2<T>& b, const Point2<T>& c, const Point2<T>& d) {
   PointD A = to_double(a), B = to_double(b), C = to_double(c), D = to_double(d);
@@ -186,10 +207,12 @@ std::optional<PointD> line_intersection(const Point2<T>& a, const Point2<T>& b, 
   return A + (B - A) * t;
 }
 
+/// 線分の交差（kind 0 は空、1 は一点 p、2 は重複線分 [p, q]）
 struct SegmentIntersection {
   int kind = 0;  // 0 空、1 一点、2 重複線分
   PointD p, q;
 };
+/// 線分どうしの交点または重なりを返す。O(1)
 template <typename T>
 SegmentIntersection segment_intersection(Point2<T> a, Point2<T> b, Point2<T> c, Point2<T> d) {
   SegmentIntersection res;
@@ -208,10 +231,12 @@ SegmentIntersection segment_intersection(Point2<T> a, Point2<T> b, Point2<T> c, 
   return res;
 }
 
+/// 点と直線の距離を返す。O(1)
 template <typename T>
 double dist_point_line(const Point2<T>& p, const Point2<T>& a, const Point2<T>& b) {
   return std::abs(static_cast<double>(cross(b - a, p - a))) / abs(b - a);
 }
+/// 点と線分の距離を返す。O(1)
 template <typename T>
 double dist_point_segment(const Point2<T>& p, const Point2<T>& a, const Point2<T>& b) {
   if (a == b) return abs(p - a);
@@ -219,12 +244,14 @@ double dist_point_segment(const Point2<T>& p, const Point2<T>& a, const Point2<T
   if (sgn(dot(a - b, p - b)) < 0) return abs(p - b);
   return dist_point_line(p, a, b);
 }
+/// 線分どうしの距離を返す。O(1)
 template <typename T>
 double dist_segment_segment(const Point2<T>& a, const Point2<T>& b, const Point2<T>& c, const Point2<T>& d) {
   if (segments_intersect(a, b, c, d, true)) return 0.0;
   return std::min({dist_point_segment(a, c, d), dist_point_segment(b, c, d), dist_point_segment(c, a, b), dist_point_segment(d, a, b)});
 }
 
+/// 符号付き面積の 2 倍を返す（反時計回りで正）。O(n)
 template <typename T>
 T polygon_area2(const std::vector<Point2<T>>& poly) {
   T s = T();
@@ -232,11 +259,13 @@ T polygon_area2(const std::vector<Point2<T>>& poly) {
   for (std::size_t i = 0; i < n; i++) s += cross(poly[i], poly[(i + 1) % n]);
   return s;
 }
+/// 面積を返す。O(n)
 template <typename T>
 double polygon_area(const std::vector<Point2<T>>& poly) {
   return std::abs(static_cast<double>(polygon_area2(poly))) / 2;
 }
 
+/// 多角形に対して内部 2・境界 1・外部 0 を返す。O(n)
 template <typename T>
 int point_in_polygon(const std::vector<Point2<T>>& poly, const Point2<T>& p) {
   const std::size_t n = poly.size();
@@ -250,6 +279,7 @@ int point_in_polygon(const std::vector<Point2<T>>& poly, const Point2<T>& p) {
   return in ? 2 : 0;
 }
 
+/// 反時計回りの凸包を返す（keep_collinear で辺上の点を残す）。O(n log n)
 template <typename T>
 std::vector<Point2<T>> convex_hull(std::vector<Point2<T>> ps, bool keep_collinear = false) {
   std::sort(ps.begin(), ps.end());  // 厳密な辞書順
@@ -285,6 +315,7 @@ std::vector<Point2<T>> convex_hull(std::vector<Point2<T>> ps, bool keep_collinea
   return h;
 }
 
+/// 凸多角形に対して内部 2・境界 1・外部 0 を返す。O(log n)
 template <typename T>
 int point_in_convex(const std::vector<Point2<T>>& h, const Point2<T>& p) {
   const std::size_t n = h.size();
@@ -331,6 +362,7 @@ int point_in_convex(const std::vector<Point2<T>>& h, const Point2<T>& p) {
   return 2;
 }
 
+/// 凸多角形の直径 {距離の 2 乗, i, j} を返す。O(n)
 template <typename T>
 std::tuple<T, int, int> convex_diameter(const std::vector<Point2<T>>& h0) {
   const std::size_t n0 = h0.size();
@@ -373,6 +405,7 @@ std::tuple<T, int, int> convex_diameter(const std::vector<Point2<T>>& h0) {
   return {best, bi, bj};
 }
 
+/// 最近点対 {距離の 2 乗, i, j} を返す。O(n log n)
 template <typename T>
 std::tuple<T, int, int> closest_pair(const std::vector<Point2<T>>& ps) {
   const std::size_t n = ps.size();
@@ -421,6 +454,7 @@ std::tuple<T, int, int> closest_pair(const std::vector<Point2<T>>& ps) {
   return {best, bi, bj};
 }
 
+/// 整数座標の多角形の {内部の格子点数, 境界の格子点数} を返す。O(n log C)
 inline std::pair<long long, long long> lattice_points(const std::vector<Point2<long long>>& poly) {
   const std::size_t n = poly.size();
   long long b = 0;

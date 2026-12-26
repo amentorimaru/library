@@ -26,27 +26,34 @@
 
 namespace amentorimaru {
 
+/// |a − b| <= max(abs_eps, rel_eps × max(|a|, |b|)) か。O(1)
 inline bool approx_equal(double a, double b, double abs_eps = 1e-9, double rel_eps = 1e-9) {
   return std::abs(a - b) <= std::max(abs_eps, rel_eps * std::max(std::abs(a), std::abs(b)));
 }
+/// 誤差 eps で 0 とみなした符号 −1 / 0 / 1 を返す。O(1)
 inline int sign(double x, double eps = 1e-9) { return x < -eps ? -1 : x > eps ? 1 : 0; }
 
+/// 補償付き（Kahan）の和
 struct KahanSum {
   double sum = 0, comp = 0;
+  /// x を足す。O(1)
   void add(double x) {
     double y = x - comp;
     double t = sum + y;
     comp = (t - sum) - y;
     sum = t;
   }
+  /// 和を返す。O(1)
   double value() const { return sum; }
 };
+/// 列の補償付きの和を返す。O(n)
 inline double kahan_sum(const std::vector<double>& v) {
   KahanSum s;
   for (double x : v) s.add(x);
   return s.value();
 }
 
+/// [a, b] を偶数 n 等分した Simpson 公式の積分値を返す。O(n) 回の評価
 template <typename F>
 double simpson(F f, double a, double b, int n) {
   assert(n > 0 && n % 2 == 0);
@@ -56,6 +63,7 @@ double simpson(F f, double a, double b, int n) {
   return s * h / 3;
 }
 
+/// Newton 法で f(x) = 0 の近似解を返す（失敗なら nullopt）。最大 iter 回の評価
 template <typename F, typename D>
 std::optional<double> newton(F f, D df, double x0, int iter = 100, double tol = 1e-12) {
   double x = x0;
@@ -72,24 +80,31 @@ std::optional<double> newton(F f, D df, double x0, int iter = 100, double tol = 
   return std::nullopt;
 }
 
+/// オンラインの平均・分散（Welford 法）
 struct RunningStats {
   long long n = 0;
   double mu = 0, m2 = 0;
+  /// x を加える。O(1)
   void add(double x) {
     n++;
     double d = x - mu;
     mu += d / static_cast<double>(n);
     m2 += d * (x - mu);
   }
+  /// 個数を返す。O(1)
   long long count() const { return n; }
+  /// 平均を返す。O(1)
   double mean() const { return mu; }
+  /// 母分散を返す。O(1)
   double variance() const { return n ? m2 / static_cast<double>(n) : 0.0; }
+  /// 不偏分散を返す（2 個以上）。O(1)
   double sample_variance() const {
     assert(n >= 2);
     return m2 / static_cast<double>(n - 1);
   }
 };
 
+/// 最小二乗の直線 {傾き, 切片} を返す。O(n)
 inline std::pair<double, double> linear_regression(const std::vector<double>& xs, const std::vector<double>& ys) {
   assert(xs.size() == ys.size() && !xs.empty());
   const double n = static_cast<double>(xs.size());
@@ -103,6 +118,7 @@ inline std::pair<double, double> linear_regression(const std::vector<double>& xs
   return {slope, my - slope * mx};
 }
 
+/// |A c − y|² を最小にする c を返す（n >= d、列フルランク）。O(n d²)
 inline std::vector<double> least_squares(std::vector<std::vector<double>> A, std::vector<double> y) {
   const std::size_t n = A.size(), d = n ? A[0].size() : 0;
   assert(y.size() == n && n >= d);
@@ -139,6 +155,7 @@ inline std::vector<double> least_squares(std::vector<std::vector<double>> A, std
   return c;
 }
 
+/// 独立な X + Y の分布を返す（p[i] = P(X = i)）。O(nm)
 inline std::vector<double> convolve_distribution(const std::vector<double>& p, const std::vector<double>& q) {
   if (p.empty() || q.empty()) return {};
   std::vector<double> r(p.size() + q.size() - 1, 0.0);

@@ -42,6 +42,7 @@
 
 namespace amentorimaru {
 
+/// 山登り法（同点も受理）で最良解を返す。O(反復数 × 近傍の費用)
 template <typename S, typename N, typename F, typename Stop>
 S hill_climbing(S init, N neighbor, F score, Stop stop) {
   auto now_score = score(init);
@@ -56,6 +57,7 @@ S hill_climbing(S init, N neighbor, F score, Stop stop) {
   return init;
 }
 
+/// trials 回 search(gen(trial)) を行い、得点最大の結果を返す
 template <typename G, typename Search, typename F>
 auto multi_start(int trials, G gen, Search search, F score) -> decltype(search(gen(0))) {
   assert(trials > 0);
@@ -72,13 +74,16 @@ auto multi_start(int trials, G gen, Search search, F score) -> decltype(search(g
   return best;
 }
 
+/// t0 から t1 へ線形に変わる温度を返す（p は進捗率）。O(1)
 inline double linear_temperature(double t0, double t1, double p) { return t0 + (t1 - t0) * p; }
 
+/// t0 から t1 へ指数的に変わる温度を返す（p は進捗率）。O(1)
 inline double exponential_temperature(double t0, double t1, double p) {
   assert(t0 > 0 && t1 > 0);
   return t0 * std::pow(t1 / t0, p);
 }
 
+/// 悪化幅の平均 d で exp(−d / T) = accept_rate となる T を返す。O(標本数)
 inline double estimate_temperature(const std::vector<double>& worse, double accept_rate) {
   assert(!worse.empty());
   assert(0 < accept_rate && accept_rate < 1);
@@ -89,20 +94,24 @@ inline double estimate_temperature(const std::vector<double>& worse, double acce
   return -mean / std::log(accept_rate);
 }
 
+/// 重みに比例して添字を選ぶ（線形走査、重みは変更可）
 struct WeightedChoice {
   std::vector<double> w;
   double total = 0;
 
   WeightedChoice() = default;
+  /// 非負の重み列から作る。O(n)
   template <typename T>
   explicit WeightedChoice(const std::vector<T>& weights) : w(weights.size()) {
     for (std::size_t i = 0; i < weights.size(); i++) set(i, static_cast<double>(weights[i]));
   }
+  /// 重み i を x にする。O(1)
   void set(std::size_t i, double x) {
     assert(x >= 0);
     total += x - w[i];
     w[i] = x;
   }
+  /// 重みに比例した添字を返す。O(種類数)
   int operator()() const {
     assert(total > 0);
     double x = random::rnd() * total;
@@ -117,16 +126,19 @@ struct WeightedChoice {
   }
 };
 
+/// 差分更新と undo による焼きなまし（time_limit か max_iter で止める）
 struct DiffAnnealer {
   long long time_limit = 0;    // ms。温度の進捗率の分母
   long long max_iter = 0;      // > 0 なら反復数で止め、進捗率も反復数で測る
   int check_interval = 64;     // 時刻を読む間隔
 
+  /// 結果 {最終得点, 最良得点, 反復数, 受理数}
   struct Result {
     double score, best_score;
     long long iterations, accepted;
   };
 
+  /// try_move・undo・温度 temp で焼きなまし、最良更新ごとに on_best(score) を呼ぶ。O(反復数 × 1 手の費用)
   template <typename Try, typename Undo, typename Temp, typename OnBest>
   Result run(double score, Try try_move, Undo undo, Temp temp, OnBest on_best) const {
     assert(time_limit > 0 || max_iter > 0);
@@ -163,19 +175,23 @@ struct DiffAnnealer {
     }
     return res;
   }
+  /// on_best なしで焼きなます
   template <typename Try, typename Undo, typename Temp>
   Result run(double score, Try try_move, Undo undo, Temp temp) const {
     return run(score, try_move, undo, temp, [](double) {});
   }
 };
 
+/// 最良の状態と得点を保存する
 template <typename S, typename T = double>
 struct BestKeeper {
   S best{};
   T best_score{};
   bool found = false;
 
+  /// 一度でも更新されたか。O(1)
   bool has() const { return found; }
+  /// score が最良より大きければ状態をコピーして true。O(状態のコピー)
   bool update(const S& state, const T& score) {
     if (found && !(best_score < score)) return false;
     best = state;
@@ -185,25 +201,34 @@ struct BestKeeper {
   }
 };
 
+/// 受理率の集計
 struct AcceptanceStats {
   long long trials = 0, accepted = 0;
+  /// 1 回の試行（受理したか）を数える。O(1)
   void add(bool ok) {
     trials++;
     if (ok) accepted++;
   }
+  /// 受理率を返す（試行 0 なら 0）。O(1)
   double rate() const { return trials == 0 ? 0.0 : static_cast<double>(accepted) / static_cast<double>(trials); }
+  /// 0 に戻す。O(1)
   void reset() { trials = accepted = 0; }
 };
 
+/// タブーリスト（操作 ID を一定期間禁止する）
 struct TabuList {
   std::vector<long long> until;
   long long tenure;
 
+  /// 操作 n 種・禁止期間 tenure で作る。O(n)
   TabuList(int n, long long tenure_) : until(static_cast<std::size_t>(n), 0), tenure(tenure_) { assert(tenure_ >= 0); }
+  /// 操作 op を反復 iter から tenure の間禁止する。O(1)
   void add(int op, long long iter) { until[static_cast<std::size_t>(op)] = iter + tenure; }
+  /// 操作 op が反復 iter で禁止中でないか。O(1)
   bool allowed(int op, long long iter) const { return iter >= until[static_cast<std::size_t>(op)]; }
 };
 
+/// 大近傍探索（destroy → repair が現在以上なら移る）で最良解を返す。反復ごとに破壊費 + 修復費
 template <typename S, typename D, typename R, typename F, typename Stop>
 S large_neighborhood_search(S init, D destroy, R repair, F score, Stop stop) {
   auto now_score = score(init);

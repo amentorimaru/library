@@ -23,7 +23,7 @@
 // - stoer_wagner(w)  非負対称な重み行列の無向大域最小カット {重み, 片側の頂点}。n >= 2。O(n³)
 // - GomoryHuTree<Cap> gh(n, edges)  edges は無向辺 {u, v, cap}。parent[v]・weight[v]（v = 0 が根）で
 //   min_cut(u, v) は木の道上の最小辺（u != v）。最大流 n-1 回 ＋ 質問 O(n)
-// 型の既定（guide/types.md）: 容量・費用の型（Cap, Cost）を省略すると long long。MaxFlow g(n)、MinCostFlow g(n) は 64 bit。
+// 型の既定: 容量・費用の型（Cap, Cost）を省略すると long long。MaxFlow g(n)、MinCostFlow g(n) は 64 bit。
 
 #include <algorithm>
 #include <cassert>
@@ -38,12 +38,14 @@
 
 namespace amentorimaru {
 
+/// 最大流（Dinic）
 template <typename Cap = long long>
 struct MaxFlow {
   struct E {
     int to, rev;
     Cap cap;
   };
+  /// 辺の情報 {from, to, cap, flow}
   struct EdgeInfo {
     int from, to;
     Cap cap, flow;
@@ -53,7 +55,9 @@ struct MaxFlow {
   std::vector<std::pair<int, int>> pos;
   std::vector<int> level, iter;
 
+  /// n 頂点で作る
   explicit MaxFlow(int n_ = 0) : n(n_), g(static_cast<std::size_t>(n_)) {}
+  /// 容量 cap の辺 from → to を加え、辺番号を返す。O(1)
   int add_edge(int from, int to, Cap cap) {
     assert(0 <= from && from < n && 0 <= to && to < n && Cap(0) <= cap);
     const int id = static_cast<int>(pos.size());
@@ -65,17 +69,20 @@ struct MaxFlow {
     g[static_cast<std::size_t>(to)].push_back(E{from, fi, Cap(0)});
     return id;
   }
+  /// 辺 i の情報を返す。O(1)
   EdgeInfo get_edge(int i) const {
     auto [v, k] = pos[static_cast<std::size_t>(i)];
     const E& e = g[static_cast<std::size_t>(v)][static_cast<std::size_t>(k)];
     const E& r = g[static_cast<std::size_t>(e.to)][static_cast<std::size_t>(e.rev)];
     return EdgeInfo{v, e.to, e.cap + r.cap, r.cap};
   }
+  /// 全辺の情報を返す。O(m)
   std::vector<EdgeInfo> edges() const {
     std::vector<EdgeInfo> r;
     for (std::size_t i = 0; i < pos.size(); i++) r.push_back(get_edge(static_cast<int>(i)));
     return r;
   }
+  /// 辺 i の容量と流量を変える。O(1)
   void change_edge(int i, Cap cap, Cap flow) {
     assert(Cap(0) <= flow && flow <= cap);
     auto [v, k] = pos[static_cast<std::size_t>(i)];
@@ -120,6 +127,7 @@ struct MaxFlow {
     level[static_cast<std::size_t>(v)] = n;
     return res;
   }
+  /// s から t へ（limit まで）流し、追加で流した量を返す。O(n² m)
   Cap flow(int s, int t, Cap limit = std::numeric_limits<Cap>::max()) {
     assert(0 <= s && s < n && 0 <= t && t < n && s != t);
     Cap total(0);
@@ -133,6 +141,7 @@ struct MaxFlow {
     }
     return total;
   }
+  /// 直前の flow の後に s から残余グラフで届く頂点（最小カットの s 側）を返す。O(n + m)
   std::vector<bool> min_cut(int s) const {
     std::vector<bool> vis(static_cast<std::size_t>(n), false);
     std::vector<int> q{s};
@@ -149,6 +158,7 @@ struct MaxFlow {
   }
 };
 
+/// 最小費用流（負の費用の辺も可）
 template <typename Cap = long long, typename Cost = long long>
 struct MinCostFlow {
   struct E {
@@ -156,6 +166,7 @@ struct MinCostFlow {
     Cap cap;
     Cost cost;
   };
+  /// 辺の情報 {from, to, cap, flow, cost}
   struct EdgeInfo {
     int from, to;
     Cap cap, flow;
@@ -166,7 +177,9 @@ struct MinCostFlow {
   std::vector<std::pair<int, int>> pos;
   bool negative = false;
 
+  /// n 頂点で作る
   explicit MinCostFlow(int n_ = 0) : n(n_), g(static_cast<std::size_t>(n_)) {}
+  /// 容量 cap・単価 cost の辺 from → to を加え、辺番号を返す。O(1)
   int add_edge(int from, int to, Cap cap, Cost cost) {
     assert(0 <= from && from < n && 0 <= to && to < n && Cap(0) <= cap);
     if (cost < Cost(0)) negative = true;
@@ -179,18 +192,21 @@ struct MinCostFlow {
     g[static_cast<std::size_t>(to)].push_back(E{from, fi, Cap(0), -cost});
     return id;
   }
+  /// 辺 i の情報を返す。O(1)
   EdgeInfo get_edge(int i) const {
     auto [v, k] = pos[static_cast<std::size_t>(i)];
     const E& e = g[static_cast<std::size_t>(v)][static_cast<std::size_t>(k)];
     const E& r = g[static_cast<std::size_t>(e.to)][static_cast<std::size_t>(e.rev)];
     return EdgeInfo{v, e.to, e.cap + r.cap, r.cap, e.cost};
   }
+  /// 全辺の情報を返す。O(m)
   std::vector<EdgeInfo> edges() const {
     std::vector<EdgeInfo> r;
     for (std::size_t i = 0; i < pos.size(); i++) r.push_back(get_edge(static_cast<int>(i)));
     return r;
   }
 
+  /// 流量と費用の折れ点列（先頭 {0, 0}）を返す。O(F (n + m) log m)
   std::vector<std::pair<Cap, Cost>> slope(int s, int t, Cap limit = std::numeric_limits<Cap>::max()) {
     assert(0 <= s && s < n && 0 <= t && t < n && s != t);
     const std::size_t N = static_cast<std::size_t>(n);
@@ -272,7 +288,9 @@ struct MinCostFlow {
     }
     return res;
   }
+  /// s から t へ limit まで流し {流量, 費用} を返す。O(F (n + m) log m)
   std::pair<Cap, Cost> flow(int s, int t, Cap limit = std::numeric_limits<Cap>::max()) { return slope(s, t, limit).back(); }
+  /// 流量ちょうど f の最小費用を返す（流せなければ nullopt）。O(F (n + m) log m)
   std::optional<Cost> exact(int s, int t, Cap f) {
     auto r = flow(s, t, f);
     if (r.first < f) return std::nullopt;
@@ -280,18 +298,22 @@ struct MinCostFlow {
   }
 };
 
+/// 流量の下限・上限つきフロー
 template <typename Cap = long long>
 struct BoundedFlow {
   int n;
   std::vector<std::tuple<int, int, Cap, Cap>> es;  // {u, v, lo, hi}
   std::vector<Cap> flows;
 
+  /// n 頂点で作る
   explicit BoundedFlow(int n_) : n(n_) {}
+  /// 流量が [lo, hi] の辺 u → v を加え、辺番号を返す。O(1)
   int add_edge(int u, int v, Cap lo, Cap hi) {
     assert(Cap(0) <= lo && lo <= hi);
     es.push_back({u, v, lo, hi});
     return static_cast<int>(es.size()) - 1;
   }
+  /// 辺 i の流量を返す。O(1)
   Cap flow_of(int i) const { return flows[static_cast<std::size_t>(i)]; }
 
   // s, t >= 0 なら t→s に容量無限の辺を足して循環として判定し、その後 s→t に増やす
@@ -328,20 +350,25 @@ struct BoundedFlow {
     for (std::size_t i = 0; i < es.size(); i++) flows[i] = std::get<2>(es[i]) + f.get_edge(ids[i]).flow;
     return res;
   }
+  /// 全辺の制約を満たす循環流があるか。最大流 1 回
   bool circulation() { return run(-1, -1).has_value(); }
+  /// 制約を満たす s → t 最大流量を返す（不可能なら nullopt）。最大流 2 回
   std::optional<Cap> max_flow(int s, int t) {
     assert(0 <= s && s < n && 0 <= t && t < n && s != t);
     return run(s, t);
   }
 };
 
+/// 燃やす埋める問題（2 値変数の費用最小化を最小カットで解く）
 struct ProjectSelection {
   int n;
   long long base = 0;
   std::vector<std::tuple<int, int, long long>> es;  // {from, to, cap}。n が始点、n+1 が終点
 
+  /// 変数 n 個で作る
   explicit ProjectSelection(int n_) : n(n_) {}
   // x_i = 1 なら費用 a（a は負でもよい）
+  /// x_i = 1 のとき費用 a を加える。O(1)
   void add_linear(int i, long long a) {
     if (a >= 0) {
       es.push_back({n, i, a});  // i が終点側（x_i = 1）で切れる
@@ -350,15 +377,18 @@ struct ProjectSelection {
       es.push_back({i, n + 1, -a});  // x_i = 0 で -a
     }
   }
+  /// x_i = 0 なら c0、1 なら c1 の費用を加える。O(1)
   void add_unary(int i, long long c0, long long c1) {
     base += c0;
     add_linear(i, c1 - c0);
   }
+  /// x_i == a かつ x_j == b なら費用 c（>= 0、a != b）を加える。O(1)
   void add_if(int i, int a, int j, int b, long long c) {
     assert(a != b && c >= 0);
     if (a == 0) es.push_back({i, j, c});
     else es.push_back({j, i, c});
   }
+  /// (x_i, x_j) ごとの費用を加える（c01 + c10 >= c00 + c11）。O(1)
   void add_pair(int i, int j, long long c00, long long c01, long long c10, long long c11) {
     const long long w = c01 + c10 - c00 - c11;
     assert(w >= 0);
@@ -367,6 +397,7 @@ struct ProjectSelection {
     add_linear(j, c11 - c10);
     if (w > 0) es.push_back({i, j, w});
   }
+  /// {最小費用, 割当} を返す。最大流 1 回
   std::pair<long long, std::vector<int>> solve() const {
     MaxFlow<long long> f(n + 2);
     for (auto& [u, v, c] : es) f.add_edge(u, v, c);
@@ -378,6 +409,7 @@ struct ProjectSelection {
   }
 };
 
+/// 重み行列の無向大域最小カット {重み, 片側の頂点} を返す。O(n³)
 template <typename T>
 std::pair<T, std::vector<int>> stoer_wagner(std::vector<std::vector<T>> w) {
   const std::size_t n = w.size();
@@ -425,12 +457,14 @@ std::pair<T, std::vector<int>> stoer_wagner(std::vector<std::vector<T>> w) {
   return {*best, best_side};
 }
 
+/// Gomory-Hu 木（全点対の最小カット）
 template <typename Cap = long long>
 struct GomoryHuTree {
   int n;
   std::vector<int> parent;
   std::vector<Cap> weight;
 
+  /// n 頂点と無向辺 {u, v, cap} から作る。最大流 n − 1 回
   GomoryHuTree(int n_, const std::vector<std::tuple<int, int, Cap>>& edges)
       : n(n_), parent(static_cast<std::size_t>(n_), 0), weight(static_cast<std::size_t>(n_), Cap(0)) {
     if (n > 0) parent[0] = -1;
@@ -448,6 +482,7 @@ struct GomoryHuTree {
       }
     }
   }
+  /// u と v の最小カットの値を返す。O(n)
   Cap min_cut(int u, int v) const {
     assert(u != v);
     auto dep = [&](int x) {

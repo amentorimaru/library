@@ -34,21 +34,25 @@ inline long long inv_mod(long long a, long long m) {
 }
 }  // namespace detail
 
+/// StaticModInt・DynamicModInt に共通の演算
 template <typename Derived>
 struct ModIntBase {
   using u32 = std::uint32_t;
   using u64 = std::uint64_t;
   u32 v = 0;
 
+  /// 値 x（0 <= x < 法）をそのまま持つ要素を作る。O(1)
   static Derived raw(u32 x) {
     Derived r;
     r.v = x;
     return r;
   }
+  /// 値（0 以上 法未満）を返す。O(1)
   u32 val() const { return v; }
   Derived& self() { return static_cast<Derived&>(*this); }
   const Derived& self() const { return static_cast<const Derived&>(*this); }
 
+  /// 四則 + − * / と複合代入（除算は O(log mod)、他は O(1)）
   Derived& operator+=(const Derived& b) {
     v += b.v;
     if (v >= Derived::mod()) v -= Derived::mod();
@@ -64,6 +68,7 @@ struct ModIntBase {
     return self();
   }
   Derived& operator/=(const Derived& b) { return self() *= b.inv(); }
+  /// 単項 − と +、前置 ++・−−。O(1)
   Derived operator-() const { return raw(v ? Derived::mod() - v : 0); }
   Derived operator+() const { return self(); }
   Derived& operator++() { return self() += raw(1 % Derived::mod()); }
@@ -72,18 +77,23 @@ struct ModIntBase {
   friend Derived operator-(Derived a, const Derived& b) { return a -= b; }
   friend Derived operator*(Derived a, const Derived& b) { return a *= b; }
   friend Derived operator/(Derived a, const Derived& b) { return a /= b; }
+  /// 比較 == !=。O(1)
   friend bool operator==(const Derived& a, const Derived& b) { return a.v == b.v; }
   friend bool operator!=(const Derived& a, const Derived& b) { return a.v != b.v; }
 
+  /// k 乗を返す。O(log k)
   Derived pow(u64 k) const {
     Derived r = raw(1 % Derived::mod()), x = self();
     for (; k; k >>= 1, x *= x)
       if (k & 1) r *= x;
     return r;
   }
+  /// 逆元を返す（値と法が互いに素であること）。O(log mod)
   Derived inv() const { return raw(static_cast<u32>(detail::inv_mod(v, Derived::mod()))); }
 
+  /// 値を書く
   friend std::ostream& operator<<(std::ostream& os, const Derived& x) { return os << x.v; }
+  /// 整数を読む（負も可）
   friend std::istream& operator>>(std::istream& is, Derived& x) {
     long long t;
     is >> t;
@@ -92,50 +102,72 @@ struct ModIntBase {
   }
 };
 
+/// コンパイル時に決まる法 M（1 <= M < 2^31）の剰余環
 template <std::uint32_t M = 998244353>
 struct StaticModInt : ModIntBase<StaticModInt<M>> {
   static_assert(1 <= M && M < (1u << 31));
+  /// 法を返す。O(1)
   static constexpr std::uint32_t mod() { return M; }
   StaticModInt() = default;
+  /// long long（負も可）から作る（暗黙変換）。O(1)
   StaticModInt(long long x) {  // NOLINT
     long long r = x % static_cast<long long>(M);
     this->v = static_cast<std::uint32_t>(r < 0 ? r + M : r);
   }
 };
 
+/// 実行時に決める法の剰余環（ID ごとに別の法）
 template <int ID>
 struct DynamicModInt : ModIntBase<DynamicModInt<ID>> {
   static std::uint32_t& mod_ref() {
     static std::uint32_t m = 998244353;
     return m;
   }
+  /// 法を返す。O(1)
   static std::uint32_t mod() { return mod_ref(); }
+  /// 法を m（1 <= m < 2^31）にする（使う前に呼ぶ）。O(1)
   static void set_mod(long long m) {
     assert(1 <= m && m < (1LL << 31));
     mod_ref() = static_cast<std::uint32_t>(m);
   }
   DynamicModInt() = default;
+  /// long long（負も可）から作る（暗黙変換）。O(1)
   DynamicModInt(long long x) {  // NOLINT
     long long M = mod(), r = x % M;
     this->v = static_cast<std::uint32_t>(r < 0 ? r + M : r);
   }
 };
 
+/// 法 998244353 の modint
 using modint998244353 = StaticModInt<998244353>;
+/// 法 1000000007 の modint
 using modint1000000007 = StaticModInt<1000000007>;
 // NTT 用に登録した法（math/ntt_primes.hpp）の別名。別名だけなので NTT 本体は引き込まない
+/// NTT 用の法の modint（以下同様）
 using modint754974721 = StaticModInt<754974721>;
+/// NTT 用の法の modint
 using modint167772161 = StaticModInt<167772161>;
+/// NTT 用の法の modint
 using modint469762049 = StaticModInt<469762049>;
+/// NTT 用の法の modint
 using modint924844033 = StaticModInt<924844033>;
+/// NTT 用の法の modint
 using modint1012924417 = StaticModInt<1012924417>;
+/// NTT 用の法の modint
 using modint1004535809 = StaticModInt<1004535809>;
+/// NTT 用の法の modint
 using modint880803841 = StaticModInt<880803841>;
+/// NTT 用の法の modint
 using modint943718401 = StaticModInt<943718401>;
+/// NTT 用の法の modint
 using modint120586241 = StaticModInt<120586241>;
+/// NTT 用の法の modint
 using modint1224736769 = StaticModInt<1224736769>;
+/// NTT 用の法の modint
 using modint2013265921 = StaticModInt<2013265921>;
+/// 法 1000000009 の modint
 using modint1000000009 = StaticModInt<1000000009>;
+/// 実行時の法の modint（set_mod で法を決める）
 using modint = DynamicModInt<-1>;
 
 }  // namespace amentorimaru

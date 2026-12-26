@@ -321,7 +321,7 @@ int main() {
         for (int r = l + 1; r <= n; r++) assert(st.prod(l, r) == *std::max_element(f.begin() + l, f.begin() + r));
     }
   }
-  // SEG-06・07：入力型と集計型を分ける（NEXT.md 第2回 1）。vector<int> からでも 64 bit で集計する
+  // SEG-06・07：入力型と集計型を分ける。vector<int> からでも 64 bit で集計する
   {
     std::vector<int> big{2000000000, 2000000000};
     A::RangeAssignSum ras(big);

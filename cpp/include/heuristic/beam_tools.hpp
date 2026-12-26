@@ -42,11 +42,14 @@
 
 namespace amentorimaru {
 
+/// 探索履歴全体の訪問管理（キーごとの最良得点）
 template <typename T = long long>
 struct VisitedTable {
   HashMap<std::uint64_t, T> best;
 
+  /// 記録数を返す。O(1)
   std::size_t size() const { return best.size(); }
+  /// key が未訪問か、得点が既知より大きければ記録して true。期待 O(1)
   bool visit(std::uint64_t key, T score) {
     if (T* p = best.find(key)) {
       if (!(*p < score)) return false;
@@ -56,19 +59,23 @@ struct VisitedTable {
     best.insert(key, score);
     return true;
   }
+  /// 全消去する。O(記録数)
   void clear() { best.clear(); }
 };
 
+/// 親ポインタ付きの操作履歴
 template <typename Op>
 struct OpHistory {
   std::vector<int> parent;
   std::vector<Op> op;
 
+  /// 親 par に操作 o の節点を加え、番号を返す（根の親は −1）。O(1)
   int add(int par, Op o) {
     parent.push_back(par);
     op.push_back(std::move(o));
     return static_cast<int>(parent.size()) - 1;
   }
+  /// 根から id までの操作列を返す。O(深さ)
   std::vector<Op> path(int id) const {
     std::vector<Op> res;
     for (int v = id; v >= 0; v = parent[static_cast<std::size_t>(v)]) res.push_back(op[static_cast<std::size_t>(v)]);
@@ -77,6 +84,7 @@ struct OpHistory {
   }
 };
 
+/// 状態を 1 つだけ持つ差分更新型ビームサーチ（State は apply・rollback・expand を持つ）
 template <typename State, typename Op, typename Score = long long>
 struct DiffBeamSearch {
   struct Node {
@@ -115,6 +123,7 @@ struct DiffBeamSearch {
     }
   }
 
+  /// 幅 width・深さ depth で探索し、最良葉までの操作列を返す（state は元に戻る）。1 世代 O(生存節点 × 往復 + 候補数 × 展開)
   std::vector<Op> run(State& state, int width, int depth, bool dedupe = true) {
     assert(width > 0 && depth >= 0);
     nodes.assign(1, Node{-1, Op{}, Score{}, {}});
@@ -168,6 +177,7 @@ struct DiffBeamSearch {
   }
 };
 
+/// 得点降順に key ごと per_key 個まで最大 width 個を選ぶ。O(M log M)
 template <typename T, typename Key>
 std::vector<T> diverse_select(std::vector<T> cand, Key key, std::size_t per_key, std::size_t width, bool fill = true) {
   std::stable_sort(cand.begin(), cand.end(), [](const T& a, const T& b) { return b < a; });
@@ -188,6 +198,7 @@ std::vector<T> diverse_select(std::vector<T> cand, Key key, std::size_t per_key,
   return res;
 }
 
+/// 残り時間を残り深さで割った予算に収まる幅を返す。O(1)
 inline int estimate_width(double remaining_ms, int remaining_depth, double cost_per_width, int min_w, int max_w) {
   assert(min_w >= 1 && min_w <= max_w);
   if (remaining_depth <= 0 || cost_per_width <= 0) return max_w;
@@ -197,25 +208,30 @@ inline int estimate_width(double remaining_ms, int remaining_depth, double cost_
   return static_cast<int>(w);
 }
 
+/// 実測時間からビーム幅を調整する
 struct BeamWidthController {
   int min_w, max_w;
   double cost = 0;  // 幅 1 あたり ms
   double alpha = 0.5;
   bool measured = false;
 
+  /// 幅の範囲 [min_w, max_w] で作る
   BeamWidthController(int min_w_, int max_w_) : min_w(min_w_), max_w(max_w_) { assert(1 <= min_w_ && min_w_ <= max_w_); }
+  /// 幅 width の 1 世代にかかった時間 ms を記録する。O(1)
   void record(int width, double ms) {
     assert(width > 0);
     const double c = ms / width;
     cost = measured ? alpha * c + (1 - alpha) * cost : c;
     measured = true;
   }
+  /// 残り時間・残り深さに収まる幅を返す。O(1)
   int next(double remaining_ms, int remaining_depth) const {
     if (!measured) return min_w;
     return estimate_width(remaining_ms, remaining_depth, cost, min_w, max_w);
   }
 };
 
+/// {評価関数, 幅} の段ごとに上位へ絞り込む。O(Σ 評価費 × 残数 + M log M)
 template <typename T>
 std::vector<T> multi_stage_select(std::vector<T> cand,
                                   const std::vector<std::pair<std::function<double(const T&)>, std::size_t>>& stages) {
@@ -233,6 +249,7 @@ std::vector<T> multi_stage_select(std::vector<T> cand,
   return cand;
 }
 
+/// Chokudai Search で深さ max_depth の最良候補を返す。各展開 O(C + log M)
 template <typename B, typename Stop>
 B chokudai_search(B init, int max_depth, int width, Stop stop) {
   assert(max_depth >= 0 && width > 0);

@@ -39,12 +39,15 @@ inline u64& state() {
   return _x;
 }
 
+/// 64 bit の乱数を返す。O(1)
 inline u64 rng() {
   u64& _x = state();
   return _x ^= _x << 7, _x ^= _x >> 9;
 }
 
+/// 乱数器の状態を返す。O(1)
 inline u64 get_state() { return state(); }
+/// 乱数器の状態を x（非零）にする。O(1)
 inline void set_state(u64 x) {
   assert(x != 0);
   state() = x;
@@ -57,18 +60,21 @@ inline i64 offset(i64 l, u64 d) { return static_cast<i64>(static_cast<u64>(l) + 
 }  // namespace detail
 
 // [l, r]
+/// 閉区間 [l, r] の整数を返す。O(1)
 inline i64 rng(i64 l, i64 r) {
   assert(l <= r);
   return detail::offset(l, detail::below(static_cast<u64>(r) - static_cast<u64>(l) + 1));
 }
 
 // [l, r)
+/// 半開区間 [l, r) の整数を返す。O(1)
 inline i64 randint(i64 l, i64 r) {
   assert(l < r);
   return detail::offset(l, detail::below(static_cast<u64>(r) - static_cast<u64>(l)));
 }
 
 // choose n numbers from [l, r) without overlapping (sorted)
+/// [l, r) から重複なく n 個を昇順で返す。期待 O(n log n)
 inline std::vector<i64> randset(i64 l, i64 r, i64 n) {
   assert(l <= r && 0 <= n);
   const u64 w = static_cast<u64>(r) - static_cast<u64>(l);
@@ -91,21 +97,25 @@ inline std::vector<i64> randset(i64 l, i64 r, i64 n) {
 }
 
 // [0.0, 1.0)
+/// [0, 1) の実数を返す。O(1)
 inline double rnd() { return static_cast<double>(rng() >> 11) * 0x1.0p-53; }
 
 // [l, r)
+/// [l, r) の実数を返す。O(1)
 inline double rnd(double l, double r) {
   assert(l < r);
   double x = l + rnd() * (r - l);
   return x < r ? x : std::nextafter(r, l);  // 丸めで r に達した場合
 }
 
+/// v をその場でシャッフルする。O(n)
 template <typename T>
 void randshf(std::vector<T>& v) {
   const i64 n = static_cast<i64>(v.size());
   for (i64 i = 1; i < n; i++) std::swap(v[i], v[randint(0, i + 1)]);
 }
 
+/// 0..n−1 の一様な順列を返す。O(n)
 inline std::vector<int> random_permutation(int n) {
   assert(0 <= n);
   std::vector<int> p(static_cast<std::size_t>(n));
@@ -114,9 +124,11 @@ inline std::vector<int> random_permutation(int n) {
   return p;
 }
 
+/// 重みに比例して添字を抽選する
 struct WeightedSampler {
   std::vector<double> prefix;  // prefix[i] = w[0] + ... + w[i]
 
+  /// 非負の重み列 w から作る。O(n)
   template <typename T>
   explicit WeightedSampler(const std::vector<T>& w) : prefix(w.size()) {
     double sum = 0;
@@ -127,6 +139,7 @@ struct WeightedSampler {
     }
     assert(sum > 0);
   }
+  /// 重みに比例した添字を返す。O(log n)
   int operator()() const {
     // prefix[i] > x となる最初の i。prefix[i-1] <= x なので w[i] > 0 になる
     const double x = rnd() * prefix.back();
@@ -139,6 +152,7 @@ struct WeightedSampler {
   }
 };
 
+/// 正規乱数を返す。O(1)
 inline double normal(double mean = 0.0, double sd = 1.0) {
   assert(sd >= 0);
   double u = 1.0 - rnd();  // (0, 1]

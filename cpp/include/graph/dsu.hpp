@@ -20,13 +20,16 @@
 
 namespace amentorimaru {
 
+/// Union-Find（素集合データ構造）
 struct DSU {
  public:
+  /// n 個の単点集合で作る。O(n)
   explicit DSU(int n = 0) : _n(n), _count(n) {
     assert(0 <= n);
     parent_or_size.assign(n, -1);
   }
 
+  /// a と b の成分を併合し、代表元を返す。償却 O(α(n))
   int merge(int a, int b) {
     assert(0 <= a && a < _n);
     assert(0 <= b && b < _n);
@@ -39,12 +42,14 @@ struct DSU {
     return x;
   }
 
+  /// 同じ成分か。償却 O(α(n))
   bool same(int a, int b) {
     assert(0 <= a && a < _n);
     assert(0 <= b && b < _n);
     return leader(a) == leader(b);
   }
 
+  /// 代表元を返す。償却 O(α(n))
   int leader(int v) {
     assert(0 <= v && v < _n);
     int root = v;
@@ -57,13 +62,16 @@ struct DSU {
     return root;
   }
 
+  /// v の成分の大きさを返す。償却 O(α(n))
   int size(int v) {
     assert(0 <= v && v < _n);
     return -parent_or_size[leader(v)];
   }
 
+  /// 成分の数を返す。O(1)
   int count() const { return _count; }
 
+  /// 全成分の頂点の列（各成分は昇順）を返す。O(n)
   std::vector<std::vector<int>> groups() {
     std::vector<int> leader_buf(_n), slot(_n, -1);
     int k = 0;

@@ -71,7 +71,7 @@ void differential(std::uint32_t seed, int ops, K lo_mask) {
 }
 
 int main() {
-  {  // 使用例（guide/fast.md）
+  {  // 使用例
     A::HashSet<long long> seen;
     A::HashMap<long long, int> count;
     seen.reserve(4);

@@ -14,7 +14,7 @@
 //   （s から v への途中に負閉路があり下限なし）。dist は FINITE のときだけ有効。O(nm + n)
 // - floyd_warshall(d)  d[i][j] は辺の費用（無ければ infinity<T>()、d[i][i] は 0 以下）。その場で全点対最短距離に
 //   書き換え、負閉路があれば真を返す（そのとき d の値は下限の目安にならない）。O(n³)、空間 n²
-// 型の既定（guide/types.md）: ShortestPath・BellmanFord の型を省略すると long long。
+// 型の既定: ShortestPath・BellmanFord の型を省略すると long long。
 
 #include <algorithm>
 #include <cassert>
@@ -31,20 +31,26 @@
 
 namespace amentorimaru {
 
+/// 経路（頂点列 vertices と辺番号の列 edges）
 struct Path {
   std::vector<int> vertices, edges;
 };
 
+/// 単一始点最短路の結果
 template <typename T = long long>
 struct ShortestPath {
+  /// 最寄りの始点からの距離（未到達は −1）
   std::vector<T> dist;
+  /// 最短路木での直前の頂点と辺番号（始点と未到達は −1）
   std::vector<int> prev_vertex, prev_edge;
 
   explicit ShortestPath(int n = 0)
       : dist(static_cast<std::size_t>(n), T(-1)),
         prev_vertex(static_cast<std::size_t>(n), -1),
         prev_edge(static_cast<std::size_t>(n), -1) {}
+  /// v に到達したか。O(1)
   bool reachable(int v) const { return dist[static_cast<std::size_t>(v)] != T(-1); }
+  /// 始点から t への経路を返す（未到達なら nullopt）。O(経路長)
   std::optional<Path> path(int t) const {
     assert(0 <= t && t < static_cast<int>(dist.size()));
     if (!reachable(t)) return std::nullopt;
@@ -64,6 +70,7 @@ inline std::vector<int> as_sources(int s) { return {s}; }
 inline std::vector<int> as_sources(const std::vector<int>& s) { return s; }
 }  // namespace detail
 
+/// 辺数で測る最短路（BFS、始点は 1 個か vector）。O(n + m)
 template <typename T, typename S>
 ShortestPath<T> bfs(const Graph<T>& g, const S& sources) {
   ShortestPath<T> r(g.size());
@@ -88,6 +95,7 @@ ShortestPath<T> bfs(const Graph<T>& g, const S& sources) {
   return r;
 }
 
+/// 費用 0 / 1 の最短路（0-1 BFS）。O(n + m)
 template <typename T, typename S>
 ShortestPath<T> zero_one_bfs(const Graph<T>& g, const S& sources) {
   ShortestPath<T> r(g.size());
@@ -122,6 +130,7 @@ ShortestPath<T> zero_one_bfs(const Graph<T>& g, const S& sources) {
   return r;
 }
 
+/// 非負費用の最短路（Dijkstra）。O((n + m) log m)
 template <typename T, typename S>
 ShortestPath<T> dijkstra(const Graph<T>& g, const S& sources) {
   ShortestPath<T> r(g.size());
@@ -151,6 +160,7 @@ ShortestPath<T> dijkstra(const Graph<T>& g, const S& sources) {
   return r;
 }
 
+/// Bellman-Ford の結果（dist と、状態 UNREACHABLE / FINITE / NEG_INF）
 template <typename T = long long>
 struct BellmanFord {
   enum State { UNREACHABLE = 0, FINITE = 1, NEG_INF = 2 };
@@ -158,6 +168,7 @@ struct BellmanFord {
   std::vector<int> state;
 };
 
+/// 負の費用を許す単一始点最短路（負閉路の影響は NEG_INF）。O(nm)
 template <typename T>
 BellmanFord<T> bellman_ford(const Graph<T>& g, int s) {
   const std::size_t n = static_cast<std::size_t>(g.size());
@@ -195,6 +206,7 @@ BellmanFord<T> bellman_ford(const Graph<T>& g, int s) {
   return r;
 }
 
+/// 隣接行列 d をその場で全点対最短距離にし、負閉路があれば true。O(n³)
 template <typename T>
 bool floyd_warshall(std::vector<std::vector<T>>& d) {
   const std::size_t n = d.size();

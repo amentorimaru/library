@@ -51,7 +51,7 @@ static std::vector<T> trunc(std::vector<T> a, std::size_t n) {
   return a;
 }
 
-// ===== NEXT.md 第2回 7：NTT 専用ヘッダと法の表 =====
+// ===== NTT 専用ヘッダと法の表 =====
 // テスト側で独立に計算する（本体の表から期待値をコピーしない）
 static bool t_is_prime(std::uint64_t n) {
   if (n < 2) return false;
@@ -246,7 +246,7 @@ static void ntt_suite() {
   }
 }
 
-// guide/fps-performance.md 手順 1〜3：高速版・疎な漸化式と汎用版の一致、定義式による独立検算
+// FPS：高速版・疎な漸化式と汎用版の一致、定義式による独立検算
 template <typename T>
 static void fps_fast_suite(bool small_vals) {
   auto rnd = [&](std::size_t n) {
@@ -303,7 +303,7 @@ static void fps_fast_suite(bool small_vals) {
   }
 }
 
-// guide/fps-performance.md 手順 4：AVX2 版の内部変換（998244353 のみ）。オン・オフで結果が一致し、公開 ntt は変わらない
+// FPS：AVX2 版の内部変換（998244353 のみ）。オン・オフで結果が一致し、公開 ntt は変わらない
 static void avx2_suite() {
   const bool has = A::ntt_use_avx2(true);
   std::printf("avx2 active: %d\n", has ? 1 : 0);

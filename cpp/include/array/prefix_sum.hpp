@@ -31,27 +31,32 @@
 
 namespace amentorimaru {
 
+/// 一次元累積和
 template <typename T = long long>
 struct PrefixSum {
   std::vector<T> data;
 
   PrefixSum() : data(1, T()) {}
+  /// 列 v から作る。O(n)
   template <typename U>
   explicit PrefixSum(const std::vector<U>& v) : data(v.size() + 1, T()) {
     for (std::size_t i = 0; i < v.size(); i++) data[i + 1] = data[i] + static_cast<T>(v[i]);
   }
   int size() const { return static_cast<int>(data.size()) - 1; }
+  /// v[l] + … + v[r−1] を返す。O(1)
   T sum(int l, int r) const {
     assert(0 <= l && l <= r && r <= size());
     return data[static_cast<std::size_t>(r)] - data[static_cast<std::size_t>(l)];
   }
 };
 
+/// 二次元累積和
 template <typename T = long long>
 struct PrefixSum2D {
   int h = 0, w = 0;
   std::vector<std::vector<T>> data;
 
+  /// 行列 m から作る。O(HW)
   template <typename U>
   explicit PrefixSum2D(const std::vector<std::vector<U>>& m)
       : h(static_cast<int>(m.size())), w(m.empty() ? 0 : static_cast<int>(m[0].size())) {
@@ -63,6 +68,7 @@ struct PrefixSum2D {
       }
     }
   }
+  /// [r0, r1) × [c0, c1) の和を返す。O(1)
   T sum(int r0, int c0, int r1, int c1) const {
     assert(0 <= r0 && r0 <= r1 && r1 <= h);
     assert(0 <= c0 && c0 <= c1 && c1 <= w);
@@ -71,19 +77,23 @@ struct PrefixSum2D {
   }
 };
 
+/// 一次元いもす法（区間加算をまとめて反映）
 template <typename T = long long>
 struct Imos {
   std::vector<T> diff;
   bool built = false;
 
+  /// 長さ n で作る。O(n)
   explicit Imos(int n = 0) : diff(static_cast<std::size_t>(n) + 1, T()) { assert(0 <= n); }
   int size() const { return static_cast<int>(diff.size()) - 1; }
+  /// [l, r) に x を加える。O(1)
   void add(int l, int r, T x) {
     assert(!built);
     assert(0 <= l && l <= r && r <= size());
     diff[static_cast<std::size_t>(l)] += x;
     diff[static_cast<std::size_t>(r)] -= x;
   }
+  /// 各位置の値を返す（以後 add しない）。O(n)
   std::vector<T> build() {
     built = true;
     std::vector<T> res(static_cast<std::size_t>(size()));
@@ -93,16 +103,19 @@ struct Imos {
   }
 };
 
+/// 二次元いもす法
 template <typename T = long long>
 struct Imos2D {
   int h, w;
   std::vector<std::vector<T>> diff;
   bool built = false;
 
+  /// h × w で作る。O(HW)
   Imos2D(int h_, int w_)
       : h(h_), w(w_), diff(static_cast<std::size_t>(h_) + 1, std::vector<T>(static_cast<std::size_t>(w_) + 1, T())) {
     assert(0 <= h && 0 <= w);
   }
+  /// [r0, r1) × [c0, c1) に x を加える。O(1)
   void add(int r0, int c0, int r1, int c1, T x) {
     assert(!built);
     assert(0 <= r0 && r0 <= r1 && r1 <= h);
@@ -114,6 +127,7 @@ struct Imos2D {
     diff[R1][C0] -= x;
     diff[R1][C1] += x;
   }
+  /// 各マスの値を返す。O(HW)
   std::vector<std::vector<T>> build() {
     built = true;
     for (auto& row : diff)
@@ -126,6 +140,7 @@ struct Imos2D {
   }
 };
 
+/// 三次元累積和
 template <typename T = long long>
 struct PrefixSum3D {
   int X = 0, Y = 0, Z = 0;
@@ -134,6 +149,7 @@ struct PrefixSum3D {
     return (static_cast<std::size_t>(x) * static_cast<std::size_t>(Y + 1) + static_cast<std::size_t>(y)) * static_cast<std::size_t>(Z + 1) +
            static_cast<std::size_t>(z);
   }
+  /// 三次元配列 a から作る。O(XYZ)
   template <typename U>
   explicit PrefixSum3D(const std::vector<std::vector<std::vector<U>>>& a) {
     X = static_cast<int>(a.size());
@@ -152,6 +168,7 @@ struct PrefixSum3D {
       }
     }
   }
+  /// 直方体 [x0, x1) × [y0, y1) × [z0, z1) の和を返す。O(1)
   T sum(int x0, int y0, int z0, int x1, int y1, int z1) const {
     assert(0 <= x0 && x0 <= x1 && x1 <= X && 0 <= y0 && y0 <= y1 && y1 <= Y && 0 <= z0 && z0 <= z1 && z1 <= Z);
     return data[id(x1, y1, z1)] - data[id(x0, y1, z1)] - data[id(x1, y0, z1)] - data[id(x1, y1, z0)] + data[id(x0, y0, z1)] +
@@ -159,11 +176,13 @@ struct PrefixSum3D {
   }
 };
 
+/// 斜め方向の累積和
 template <typename T = long long>
 struct DiagonalSum {
   int h = 0, w = 0;
   // dn[r][c] = m[r-1][c-1] + dn[r-1][c-1]（左上方向の累積）、an[r][c] = m[r-1][c] + an[r-1][c+1]（右上方向の累積）
   std::vector<std::vector<T>> dn, an;
+  /// 行列 m から作る。O(HW)
   template <typename U>
   explicit DiagonalSum(const std::vector<std::vector<U>>& m)
       : h(static_cast<int>(m.size())), w(m.empty() ? 0 : static_cast<int>(m[0].size())) {
@@ -178,10 +197,12 @@ struct DiagonalSum {
       }
     }
   }
+  /// (r, c) から右下へ k 個の和を返す。O(1)
   T down(int r, int c, int k) const {
     assert(k >= 0 && 0 <= r && 0 <= c && r + k <= h && c + k <= w);
     return dn[static_cast<std::size_t>(r + k)][static_cast<std::size_t>(c + k)] - dn[static_cast<std::size_t>(r)][static_cast<std::size_t>(c)];
   }
+  /// (r, c) から左下へ k 個の和を返す。O(1)
   T anti(int r, int c, int k) const {
     assert(k >= 0 && 0 <= r && r + k <= h && c < w && c - k >= -1);
     if (k == 0) return T();
@@ -189,11 +210,14 @@ struct DiagonalSum {
   }
 };
 
+/// 円環上の区間和
 template <typename T = long long>
 struct CircularSum {
   PrefixSum<T> ps;
+  /// 列 v から作る。O(n)
   template <typename U>
   explicit CircularSum(const std::vector<U>& v) : ps(v) {}
+  /// start から円環で len 個の和を返す（何周してもよい）。O(1)
   T sum(int start, long long len) const {
     const int n = ps.size();
     assert(n > 0 && 0 <= start && start < n && len >= 0);
@@ -204,12 +228,15 @@ struct CircularSum {
   }
 };
 
+/// 等差数列の区間加算をまとめて反映する
 template <typename T = long long>
 struct ArithmeticImos {
   std::vector<T> d1, d2;  // 2 階差分
   bool built = false;
+  /// 長さ n で作る。O(n)
   explicit ArithmeticImos(int n = 0) : d1(static_cast<std::size_t>(n) + 2, T()), d2(static_cast<std::size_t>(n) + 2, T()) { assert(0 <= n); }
   int size() const { return static_cast<int>(d1.size()) - 2; }
+  /// i ∈ [l, r) に a + d(i − l) を加える。O(1)
   void add(int l, int r, T a, T d) {
     assert(!built && 0 <= l && l <= r && r <= size());
     if (l == r) return;
@@ -220,6 +247,7 @@ struct ArithmeticImos {
     d2[L + 1] += d;
     d2[Rr] -= d;
   }
+  /// 各位置の値を返す。O(n)
   std::vector<T> build() {
     built = true;
     const std::size_t n = static_cast<std::size_t>(size());
@@ -234,6 +262,7 @@ struct ArithmeticImos {
   }
 };
 
+/// 座標圧縮付きの長方形加算
 template <typename X = long long, typename T = long long>
 struct RectangleAdd {
   struct Rect {
@@ -241,14 +270,17 @@ struct RectangleAdd {
     T w;
   };
   std::vector<Rect> rects;
+  /// [x0, x1) × [y0, y1) に w を加える。O(1)
   void add(X x0, X y0, X x1, X y1, T w) {
     assert(!(x1 < x0) && !(y1 < y0));
     rects.push_back({x0, y0, x1, y1, w});
   }
+  /// build の結果（圧縮座標 xs・ys と各セルの値 cell）
   struct Result {
     std::vector<X> xs, ys;
     std::vector<std::vector<T>> cell;  // (|xs|-1)×(|ys|-1)
   };
+  /// 圧縮して各セルの値を求める。O(q log q + 圧縮後の面積)
   Result build() const {
     Result res;
     for (auto& r : rects) res.xs.push_back(r.x0), res.xs.push_back(r.x1), res.ys.push_back(r.y0), res.ys.push_back(r.y1);

@@ -23,6 +23,7 @@
 
 namespace amentorimaru {
 
+/// 符号付き多倍長整数（10^9 進）
 struct BigInt {
   using u32 = std::uint32_t;
   using u64 = std::uint64_t;
@@ -257,6 +258,7 @@ struct BigInt {
 
  public:
   BigInt() = default;
+  /// long long から作る（暗黙変換）。O(1)
   BigInt(long long v) {  // NOLINT: 暗黙変換を許す
     neg = v < 0;
     u64 m = neg ? u64(0) - static_cast<u64>(v) : static_cast<u64>(v);
@@ -266,6 +268,7 @@ struct BigInt {
     }
   }
   BigInt(int v) : BigInt(static_cast<long long>(v)) {}
+  /// 十進文字列（符号可、先頭ゼロ可）から作る。O(桁数)
   explicit BigInt(const std::string& s) {
     std::size_t p = 0;
     bool negative = false;
@@ -282,12 +285,17 @@ struct BigInt {
     trim(d);
     neg = negative && !d.empty();
   }
+  /// 十進文字列から作る。O(桁数)
   explicit BigInt(const char* s) : BigInt(std::string(s)) {}
 
+  /// 0 か。O(1)
   bool is_zero() const { return d.empty(); }
+  /// 符号 −1 / 0 / 1 を返す。O(1)
   int sign() const { return d.empty() ? 0 : (neg ? -1 : 1); }
+  /// 絶対値を返す。O(n)
   BigInt abs() const { return make(false, d); }
 
+  /// 十進文字列を返す。O(n)
   std::string to_string() const {
     if (d.empty()) return "0";
     std::string s = neg ? "-" : "";
@@ -307,6 +315,7 @@ struct BigInt {
     return is;
   }
 
+  /// a と b を比べて −1 / 0 / 1 を返す。O(n)
   friend int compare(const BigInt& a, const BigInt& b) {
     if (a.neg != b.neg) return a.neg ? -1 : 1;
     int c = cmp_mag(a.d, b.d);
@@ -322,6 +331,7 @@ struct BigInt {
   BigInt operator+() const { return *this; }
   BigInt operator-() const { return make(!neg, d); }
 
+  /// 四則 + − * / %（商は 0 方向へ丸め、余りは被除数の符号）。加減 O(n + m)、乗算 O(nm)（大きいと Karatsuba O(n^1.59)）、除算 O(m(n − m + 1))
   friend BigInt operator+(const BigInt& a, const BigInt& b) { return add_signed(a, b, false); }
   friend BigInt operator-(const BigInt& a, const BigInt& b) { return add_signed(a, b, true); }
   friend BigInt operator*(const BigInt& a, const BigInt& b) { return make(a.neg != b.neg, mul_mag(a.d, b.d)); }

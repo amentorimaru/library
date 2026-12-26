@@ -14,7 +14,9 @@
 
 namespace amentorimaru {
 
+/// Trie（単語の多重集合と接頭辞の個数）
 struct Trie {
+  /// 節点（子 next、通る単語数 pass、終わる単語数 end）
   struct Node {
     std::vector<int> next;
     int pass = 0, end = 0;
@@ -23,6 +25,7 @@ struct Trie {
   char base;
   std::vector<Node> nodes;
 
+  /// 文字 base から sigma 種の空の Trie を作る
   explicit Trie(int sigma_ = 26, char base_ = 'a') : sigma(sigma_), base(base_) { new_node(); }
   int new_node() {
     nodes.push_back({std::vector<int>(static_cast<std::size_t>(sigma), -1), 0, 0});
@@ -33,6 +36,7 @@ struct Trie {
     assert(0 <= c && c < sigma);
     return c;
   }
+  /// 単語 w を 1 個加える。O(|w|)
   void insert(const std::string& w) {
     int v = 0;
     nodes[0].pass++;
@@ -48,6 +52,7 @@ struct Trie {
     }
     nodes[static_cast<std::size_t>(v)].end++;
   }
+  /// p をたどった節点を返す（無ければ −1）。O(|p|)
   int find(const std::string& p) const {
     int v = 0;
     for (char ch : p) {
@@ -58,14 +63,17 @@ struct Trie {
     }
     return v;
   }
+  /// w と等しい単語の個数を返す。O(|w|)
   int count(const std::string& w) const {
     int v = find(w);
     return v < 0 ? 0 : nodes[static_cast<std::size_t>(v)].end;
   }
+  /// p で始まる単語の個数を返す。O(|p|)
   int count_prefix(const std::string& p) const {
     int v = find(p);
     return v < 0 ? 0 : nodes[static_cast<std::size_t>(v)].pass;
   }
+  /// w を 1 個減らし、あれば true。O(|w|)
   bool erase(const std::string& w) {
     if (count(w) == 0) return false;
     int v = 0;

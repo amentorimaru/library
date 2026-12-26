@@ -35,6 +35,7 @@
 
 namespace amentorimaru {
 
+/// CSR 形式の隣接リスト
 template <typename E>
 struct CSR {
   std::vector<int> start;
@@ -48,6 +49,7 @@ struct CSR {
     std::size_t size() const { return static_cast<std::size_t>(e - b); }
   };
 
+  /// {始点, 値} の列から作る（同じ始点は入力順）。O(n + m)
   CSR(int n, const std::vector<std::pair<int, E>>& edges) : start(static_cast<std::size_t>(n) + 1, 0) {
     for (auto& [v, x] : edges) {
       assert(0 <= v && v < n);
@@ -58,12 +60,15 @@ struct CSR {
     elist.resize(edges.size());
     for (auto& [v, x] : edges) elist[static_cast<std::size_t>(pos[static_cast<std::size_t>(v)]++)] = x;
   }
+  /// 頂点数を返す。O(1)
   int size() const { return static_cast<int>(start.size()) - 1; }
+  /// v の要素の範囲（range-for 可）を返す。O(1)
   Range operator[](int v) const {
     return Range{elist.data() + start[static_cast<std::size_t>(v)], elist.data() + start[static_cast<std::size_t>(v) + 1]};
   }
 };
 
+/// 有向閉路の辺番号の列を返す（無ければ nullopt）。O(n + m)
 template <typename T>
 std::optional<std::vector<int>> directed_cycle(const Graph<T>& g) {
   const std::size_t n = static_cast<std::size_t>(g.size());
@@ -100,6 +105,7 @@ std::optional<std::vector<int>> directed_cycle(const Graph<T>& g) {
   return std::nullopt;
 }
 
+/// 無向グラフの閉路の辺番号の列を返す（無ければ nullopt）。O(n + m)
 template <typename T>
 std::optional<std::vector<int>> undirected_cycle(const Graph<T>& g) {
   const std::size_t n = static_cast<std::size_t>(g.size());
@@ -138,6 +144,7 @@ std::optional<std::vector<int>> undirected_cycle(const Graph<T>& g) {
   return std::nullopt;
 }
 
+/// 全辺を 1 度ずつ通る路（Euler 路）を返す（無ければ nullopt）。O(n + m)
 template <typename T>
 std::optional<Path> euler_path(const Graph<T>& g, bool directed, int start = -1) {
   const int n = g.size();
@@ -208,6 +215,7 @@ std::optional<Path> euler_path(const Graph<T>& g, bool directed, int start = -1)
   return res;
 }
 
+/// DAG で各質問 {s, t} について s から t へ行けるかを返す。O((n + m) ⌈q / 64⌉)
 template <typename T>
 std::vector<bool> dag_reachability(const Graph<T>& g, const std::vector<std::pair<int, int>>& queries) {
   auto order = topological_sort(g);
@@ -229,11 +237,14 @@ std::vector<bool> dag_reachability(const Graph<T>& g, const std::vector<std::pai
   return res;
 }
 
+/// 区間から区間へ辺を張れるグラフ（補助頂点つき）
 template <typename T = long long>
 struct RangeEdgeGraph {
   int n, sz;
+  /// 補助頂点込みの Graph（頂点 0..n−1 が元の点）
   Graph<T> g;
 
+  /// n 頂点で作る。O(n)
   explicit RangeEdgeGraph(int n_) : n(n_), sz(1) {
     assert(n_ >= 0);
     while (sz < n_) sz <<= 1;
@@ -249,7 +260,9 @@ struct RangeEdgeGraph {
   // 区間木の節点 k の頂点番号。範囲外の葉は -1
   int node_out(int k) const { return k >= sz ? (k - sz < n ? k - sz : -1) : n + k; }
   int node_in(int k) const { return k >= sz ? (k - sz < n ? k - sz : -1) : n + sz + k; }
+  /// 点 u から点 v へ費用 c の辺を加える。O(1)
   int add_edge(int u, int v, T c) { return g.add_edge(u, v, c); }
+  /// [l1, r1) の各点から [l2, r2) の各点へ費用 c の辺を加える。O(log n)
   void add_range_edge(int l1, int r1, int l2, int r2, T c) {
     assert(0 <= l1 && l1 <= r1 && r1 <= n && 0 <= l2 && l2 <= r2 && r2 <= n);
     if (l1 == r1 || l2 == r2) return;
@@ -266,11 +279,13 @@ struct RangeEdgeGraph {
   }
 };
 
+/// 補グラフの連結成分（count、id）
 struct ComplementComponents {
   int count = 0;
   std::vector<int> id;
 };
 
+/// 無向グラフの補グラフの連結成分を返す。O(n + m)
 template <typename T>
 ComplementComponents complement_components(const Graph<T>& g) {
   const int n = g.size();

@@ -28,7 +28,7 @@
 //   on_cycle[v]、root[v]（v を含む付属木の閉路上の根）、parent[v]（付属木での親、閉路上は -1）。O(n)
 // - cactus(g)  各辺が高々 1 つの単純閉路に属する無向グラフ。bridges（閉路に属さない辺 ID）、
 //   cycles[k] は閉路の辺 ID を辿る順に、cycle_vertices[k] はその頂点（cycle_vertices[k][i] から辺 cycles[k][i] で次へ）。O(n + m)
-// 型の既定（guide/types.md）: SccResult の型引数を省略すると long long。
+// 型の既定: SccResult の型引数を省略すると long long。
 
 #include <algorithm>
 #include <cassert>
@@ -40,6 +40,7 @@
 
 namespace amentorimaru {
 
+/// 強連結成分分解の結果（成分数 count、成分番号 id、成分の頂点 groups、縮約 DAG dag）
 template <typename T = long long>
 struct SccResult {
   int count = 0;
@@ -48,6 +49,7 @@ struct SccResult {
   Graph<T> dag;
 };
 
+/// 有向グラフを強連結成分分解する（id はトポロジカル順）。O(n + m log m)
 template <typename T>
 SccResult<T> scc(const Graph<T>& g) {
   const std::size_t n = static_cast<std::size_t>(g.size());
@@ -106,12 +108,14 @@ SccResult<T> scc(const Graph<T>& g) {
   return r;
 }
 
+/// lowlink の結果（ord、low、橋 bridges、関節点 articulation）
 struct LowLink {
   std::vector<int> ord, low, bridges, articulation;
   std::vector<int> parent_edge;  // DFS 木で親から来た辺（根は -1）
   std::vector<int> order;        // 訪問順
 };
 
+/// 無向グラフの橋と関節点を求める。O(n + m)
 template <typename T>
 LowLink lowlink(const Graph<T>& g) {
   const std::size_t n = static_cast<std::size_t>(g.size());
@@ -161,6 +165,7 @@ LowLink lowlink(const Graph<T>& g) {
   return r;
 }
 
+/// 二辺連結成分の結果（count、id、groups、橋でつないだ森 tree）
 struct TwoEdgeCC {
   int count = 0;
   std::vector<int> id;
@@ -168,6 +173,7 @@ struct TwoEdgeCC {
   Graph<int> tree;
 };
 
+/// 無向グラフを二辺連結成分に分解する。O(n + m)
 template <typename T>
 TwoEdgeCC two_edge_connected_components(const Graph<T>& g) {
   const std::size_t n = static_cast<std::size_t>(g.size());
@@ -197,11 +203,13 @@ TwoEdgeCC two_edge_connected_components(const Graph<T>& g) {
   return r;
 }
 
+/// 二重連結成分の結果（各ブロックの辺 blocks・頂点 block_vertices、Block-Cut Tree）
 struct BiconnectedComponents {
   std::vector<std::vector<int>> blocks, block_vertices;
   Graph<int> block_cut_tree;
 };
 
+/// 無向グラフを二重連結成分に分解し Block-Cut Tree を作る。O(n + m log m)
 template <typename T>
 BiconnectedComponents biconnected_components(const Graph<T>& g) {
   const std::size_t n = static_cast<std::size_t>(g.size());
@@ -269,6 +277,7 @@ BiconnectedComponents biconnected_components(const Graph<T>& g) {
   return r;
 }
 
+/// 各頂点の直近支配点を返す（root は root、到達不可は −1）。O((n + m) log n)
 template <typename T>
 std::vector<int> dominator_tree(const Graph<T>& g, int root) {
   const int n = g.size();
@@ -344,20 +353,25 @@ std::vector<int> dominator_tree(const Graph<T>& g, int root) {
   return res;
 }
 
+/// 2-SAT
 struct TwoSat {
   int n;
   Graph<int> g;
   std::vector<bool> ans;
 
+  /// 変数 n 個で作る
   explicit TwoSat(int n_) : n(n_), g(2 * n_), ans(static_cast<std::size_t>(n_)) {}
   // リテラル x_i == f の頂点番号
   int lit(int i, bool f) const { return 2 * i + (f ? 1 : 0); }
+  /// 節「x_i == f または x_j == h」を加える。O(1)
   void add_clause(int i, bool f, int j, bool h) {
     assert(0 <= i && i < n && 0 <= j && j < n);
     g.add_edge(lit(i, !f), lit(j, h));
     g.add_edge(lit(j, !h), lit(i, f));
   }
+  /// x_i == f を加える。O(1)
   void add_unit(int i, bool f) { add_clause(i, f, i, f); }
+  /// 充足可能か判定する。O(n + 節数)
   bool satisfiable() {
     auto r = scc(g);
     for (int i = 0; i < n; i++) {
@@ -367,15 +381,20 @@ struct TwoSat {
     }
     return true;
   }
+  /// satisfiable() の後の割当を返す。O(1)
   const std::vector<bool>& answer() const { return ans; }
 };
 
+/// Functional Graph（各頂点の行き先が 1 つ）の閉路と木の分解
 struct FunctionalGraph {
+  /// 行き先 to、行き着く閉路 cycle_id、最初に入る閉路上の点 entry、そこまでの手数 depth、閉路内の位置 pos
   std::vector<int> to, cycle_id, entry, depth, pos;
+  /// 各閉路の頂点（辿る順）
   std::vector<std::vector<int>> cycles;
   std::vector<int> tin, tout;          // 閉路上の点を根とし to を親とする森のオイラーツアー
   std::vector<std::vector<int>> up;    // jump 用ダブリング（遅延構築）
 
+  /// 行き先の列 to から作る。O(n)
   explicit FunctionalGraph(const std::vector<int>& to_) : to(to_) {
     const std::size_t n = to.size();
     cycle_id.assign(n, -1);
@@ -446,8 +465,10 @@ struct FunctionalGraph {
       }
     }
   }
+  /// 頂点数を返す。O(1)
   int size() const { return static_cast<int>(to.size()); }
 
+  /// u から v への最小手数を返す（届かなければ −1）。O(1)
   long long distance(int u, int v) const {
     const std::size_t a = static_cast<std::size_t>(u), b = static_cast<std::size_t>(v);
     if (cycle_id[a] != cycle_id[b]) return -1;
@@ -461,6 +482,7 @@ struct FunctionalGraph {
     return -1;
   }
 
+  /// v の k 手先を返す。O(log n)（初回 O(n log n)）
   int jump(int v, long long k) {
     assert(k >= 0);
     const std::size_t n = to.size();
@@ -488,11 +510,13 @@ struct FunctionalGraph {
   }
 };
 
+/// なもりグラフの分解結果（閉路 cycle・その辺 cycle_edges、閉路上か on_cycle、付属木の根 root・親 parent）
 struct Namori {
   std::vector<int> cycle, cycle_edges, root, parent;
   std::vector<char> on_cycle;
 };
 
+/// 連結で辺数 = 頂点数の無向グラフを閉路と付属木に分解する。O(n)
 template <typename T>
 Namori namori(const Graph<T>& g) {
   const std::size_t n = static_cast<std::size_t>(g.size());
@@ -547,11 +571,13 @@ Namori namori(const Graph<T>& g) {
   return r;
 }
 
+/// サボテングラフの分解結果（橋 bridges、各閉路の辺 cycles・頂点 cycle_vertices）
 struct Cactus {
   std::vector<int> bridges;
   std::vector<std::vector<int>> cycles, cycle_vertices;
 };
 
+/// サボテングラフを橋と閉路に分解する。O(n + m)
 template <typename T>
 Cactus cactus(const Graph<T>& g) {
   const std::size_t n = static_cast<std::size_t>(g.size());

@@ -24,21 +24,28 @@
 
 namespace amentorimaru {
 
+/// '0'〜'9' か。O(1)
 inline bool is_digit(char c) { return '0' <= c && c <= '9'; }
+/// 'a'〜'z' か。O(1)
 inline bool is_lower(char c) { return 'a' <= c && c <= 'z'; }
+/// 'A'〜'Z' か。O(1)
 inline bool is_upper(char c) { return 'A' <= c && c <= 'Z'; }
+/// 英字か。O(1)
 inline bool is_alpha(char c) { return is_lower(c) || is_upper(c); }
+/// 文字の 36 進の桁値を返す（それ以外は −1）。O(1)
 inline int char_value(char c) {
   if (is_digit(c)) return c - '0';
   if (is_lower(c)) return c - 'a' + 10;
   if (is_upper(c)) return c - 'A' + 10;
   return -1;
 }
+/// 桁値 v（0..35）の文字を返す。O(1)
 inline char value_char(int v, bool upper = false) {
   assert(0 <= v && v < 36);
   return v < 10 ? static_cast<char>('0' + v) : static_cast<char>((upper ? 'A' : 'a') + v - 10);
 }
 
+/// delim で区切った部分列を返す（空の部分も残す）。O(n)
 inline std::vector<std::string> split(const std::string& s, char delim) {
   std::vector<std::string> res(1);
   for (char c : s) {
@@ -51,6 +58,7 @@ inline std::vector<std::string> split(const std::string& s, char delim) {
   return res;
 }
 
+/// words を sep でつないだ文字列を返す。O(出力長)
 inline std::string join(const std::vector<std::string>& words, const std::string& sep) {
   std::string s;
   for (std::size_t i = 0; i < words.size(); i++) {
@@ -60,6 +68,7 @@ inline std::string join(const std::vector<std::string>& words, const std::string
   return s;
 }
 
+/// from を左から重ならないように to に置き換える。O(|s| + 出力長)
 inline std::string replace_all(const std::string& s, const std::string& from, const std::string& to) {
   assert(!from.empty());
   std::string res;
@@ -75,6 +84,7 @@ inline std::string replace_all(const std::string& s, const std::string& from, co
   return res;
 }
 
+/// 各括弧の対応する位置を返す（括弧以外は −1、対応が取れなければ nullopt）。O(n)
 inline std::optional<std::vector<int>> match_brackets(const std::string& s, const std::string& pairs = "()[]{}") {
   assert(pairs.size() % 2 == 0);
   std::vector<int> match(s.size(), -1), st;
@@ -94,6 +104,7 @@ inline std::optional<std::vector<int>> match_brackets(const std::string& s, cons
   return match;
 }
 
+/// 式の構文木（節点 nodes と根 root）
 struct ExprTree {
   struct Node {
     char op;  // 'n' は数値、'u' は単項マイナス、それ以外は二項演算子
@@ -170,6 +181,7 @@ struct ExprParser {
 };
 }  // namespace detail
 
+/// 整数・四則・単項 ±・括弧の式を構文解析する（エラーなら nullopt）。O(n)
 inline std::optional<ExprTree> parse_expression(const std::string& s) {
   detail::ExprParser ps(s);
   int root = ps.expr();
@@ -179,6 +191,7 @@ inline std::optional<ExprTree> parse_expression(const std::string& s) {
   return ps.t;
 }
 
+/// 構文木を long long で計算する（0 除算なら nullopt）。O(n)
 inline std::optional<long long> evaluate(const ExprTree& t) {
   // 子は親より先に作られるので添字順に計算できる
   std::vector<long long> val(t.nodes.size());

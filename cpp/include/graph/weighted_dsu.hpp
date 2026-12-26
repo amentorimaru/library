@@ -16,12 +16,15 @@
 
 namespace amentorimaru {
 
+/// ポテンシャル付き Union-Find（x[b] − x[a] = w の関係を管理する）
 template <typename T = long long>
 struct WeightedDSU {
+  /// n 個の単点集合で作る。O(n)
   explicit WeightedDSU(int n = 0) : _n(n), _count(n), parent_or_size(static_cast<std::size_t>(n), -1), pot(static_cast<std::size_t>(n), T(0)) {
     assert(0 <= n);
   }
 
+  /// 代表元を返す。償却 O(α(n))
   int leader(int v) {
     assert(0 <= v && v < _n);
     auto& p = parent_or_size[static_cast<std::size_t>(v)];
@@ -32,19 +35,25 @@ struct WeightedDSU {
     return r;
   }
   // x[v] - x[leader(v)]
+  /// x[v] − x[代表元] を返す。償却 O(α(n))
   T weight(int v) {
     leader(v);
     return pot[static_cast<std::size_t>(v)];
   }
+  /// 同じ成分か。償却 O(α(n))
   bool same(int a, int b) { return leader(a) == leader(b); }
+  /// 成分の大きさを返す。償却 O(α(n))
   int size(int v) { return -parent_or_size[static_cast<std::size_t>(leader(v))]; }
+  /// 成分の数を返す。O(1)
   int count() const { return _count; }
 
+  /// 同じ成分なら x[b] − x[a] を返す（別なら nullopt）。償却 O(α(n))
   std::optional<T> diff(int a, int b) {
     if (!same(a, b)) return std::nullopt;
     return weight(b) - weight(a);
   }
 
+  /// x[b] − x[a] = w を加え、矛盾すれば false（状態は変えない）。償却 O(α(n))
   bool merge(int a, int b, T w) {
     // x[b] - x[a] = w を根同士の関係 x[rb] - x[ra] = w + weight(a) - weight(b) に直す
     w += weight(a);

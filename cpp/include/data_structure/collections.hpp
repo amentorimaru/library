@@ -27,7 +27,7 @@
 //   各 期待 O(log n)
 // - IntegerSet s(N)  [0, N) の整数集合を 64 分木のビット列で持つ。insert / erase / contains / next(x)（x 以上の最小、
 //   無ければ -1）/ prev(x)（x 以下の最大、無ければ -1）/ size。各 O(log_64 N)
-// 型の既定（guide/types.md）: DoubleEndedPQ・MedianKeeper・TopKSum・IntervalSet・IntervalMap<T, V>・OrderedMultiset の型を省略すると long long。
+// 型の既定: DoubleEndedPQ・MedianKeeper・TopKSum・IntervalSet・IntervalMap<T, V>・OrderedMultiset の型を省略すると long long。
 
 #include <algorithm>
 #include <cassert>
@@ -46,6 +46,7 @@
 
 namespace amentorimaru {
 
+/// 両端に出し入れでき、全体を op で畳んだ値を取れる deque（SWAG）
 template <typename T, typename Op>
 struct SWAGDeque {
   // front 側: f は先頭に近いほど末尾、fa[i] = f[i] から先頭方向… の積（f[i] op … op f[0] の順序に注意）
@@ -53,13 +54,18 @@ struct SWAGDeque {
   Op op;
   T e;
 
+  /// 結合的な op と単位元 e で空の deque を作る
   SWAGDeque(Op op_, T e_) : op(op_), e(e_) {}
+  /// 要素数を返す。O(1)
   std::size_t size() const { return f.size() + b.size(); }
+  /// 空か。O(1)
   bool empty() const { return size() == 0; }
+  /// 先頭に追加する。償却 O(1)
   void push_front(const T& x) {
     f.push_back(x);
     fa.push_back(fa.empty() ? x : op(x, fa.back()));
   }
+  /// 末尾に追加する。償却 O(1)
   void push_back(const T& x) {
     b.push_back(x);
     ba.push_back(ba.empty() ? x : op(ba.back(), x));
@@ -70,13 +76,17 @@ struct SWAGDeque {
     for (std::size_t i = k; i-- > 0;) push_front(all[i]);
     for (std::size_t i = k; i < all.size(); i++) push_back(all[i]);
   }
+  /// 中身を先頭から順に返す。O(n)
   std::vector<T> sequence() const {
     std::vector<T> all(f.rbegin(), f.rend());
     all.insert(all.end(), b.begin(), b.end());
     return all;
   }
+  /// 先頭を返す。O(1)
   const T& front() const { return f.empty() ? b.front() : f.back(); }
+  /// 末尾を返す。O(1)
   const T& back() const { return b.empty() ? f.front() : b.back(); }
+  /// 先頭を削除する。償却 O(1)
   void pop_front() {
     assert(!empty());
     if (f.empty()) {
@@ -86,6 +96,7 @@ struct SWAGDeque {
     f.pop_back();
     fa.pop_back();
   }
+  /// 末尾を削除する。償却 O(1)
   void pop_back() {
     assert(!empty());
     if (b.empty()) {
@@ -95,6 +106,7 @@ struct SWAGDeque {
     b.pop_back();
     ba.pop_back();
   }
+  /// 先頭から順に op で畳んだ値を返す（空なら e）。O(1)
   T fold() const {
     if (f.empty()) return ba.empty() ? e : ba.back();
     if (b.empty()) return fa.back();
@@ -102,6 +114,7 @@ struct SWAGDeque {
   }
 };
 
+/// 任意の値を削除できるヒープ（既定は最大が top）
 template <typename T, typename Cmp = std::less<T>>
 struct ErasableHeap {
   std::priority_queue<T, std::vector<T>, Cmp> q, del;
@@ -110,22 +123,29 @@ struct ErasableHeap {
   void normalize() {
     while (!del.empty() && !q.empty() && !Cmp{}(q.top(), del.top()) && !Cmp{}(del.top(), q.top())) q.pop(), del.pop();
   }
+  /// x を追加する。O(log n)
   void push(const T& x) { q.push(x), n++; }
+  /// 入っている値 x を 1 個削除する。償却 O(log n)
   void erase(const T& x) { del.push(x), n--, normalize(); }
+  /// 先頭（既定は最大）を返す。償却 O(log n)
   const T& top() {
     normalize();
     return q.top();
   }
+  /// 先頭を削除する。償却 O(log n)
   void pop() {
     normalize();
     q.pop();
     n--;
     normalize();
   }
+  /// 要素数を返す。O(1)
   std::size_t size() const { return n; }
+  /// 空か。O(1)
   bool empty() const { return n == 0; }
 };
 
+/// 併合できるヒープ（Leftist Heap）。ヒープは根の節点番号で表し、−1 が空
 template <typename T, typename Cmp = std::less<T>>
 struct LeftistHeap {
   struct Node {
@@ -135,11 +155,13 @@ struct LeftistHeap {
   std::vector<Node> t;
   Cmp cmp;
 
+  /// x だけのヒープを作り、その根を返す。O(1)
   int make(const T& x) {
     t.push_back(Node{x, -1, -1, 1});
     return static_cast<int>(t.size()) - 1;
   }
   int rk(int x) const { return x < 0 ? 0 : t[static_cast<std::size_t>(x)].rank; }
+  /// ヒープ a と b を併合した根を返す（破壊的）。O(log n)
   int meld(int a, int b) {
     if (a < 0) return b;
     if (b < 0) return a;
@@ -162,23 +184,35 @@ struct LeftistHeap {
     }
     return root;
   }
+  /// ヒープ a の最小（Cmp の意味で）を返す。O(1)
   const T& top(int a) const { return t[static_cast<std::size_t>(a)].val; }
+  /// ヒープ a の先頭を削除し、新しい根を返す。O(log n)
   int pop(int a) { return meld(t[static_cast<std::size_t>(a)].l, t[static_cast<std::size_t>(a)].r); }
+  /// ヒープ a に x を追加し、新しい根を返す。O(log n)
   int push(int a, const T& x) { return meld(a, make(x)); }
 };
 
+/// 最小と最大の両方を取り出せる優先度付きキュー
 template <typename T = long long>
 struct DoubleEndedPQ {
   std::multiset<T> s;
+  /// x を追加する。O(log n)
   void push(const T& x) { s.insert(x); }
+  /// 最小値を返す。O(1)
   const T& min() const { return *s.begin(); }
+  /// 最大値を返す。O(1)
   const T& max() const { return *s.rbegin(); }
+  /// 最小値を 1 個削除する。O(log n)
   void pop_min() { s.erase(s.begin()); }
+  /// 最大値を 1 個削除する。O(log n)
   void pop_max() { s.erase(std::prev(s.end())); }
+  /// 要素数を返す。O(1)
   std::size_t size() const { return s.size(); }
+  /// 空か。O(1)
   bool empty() const { return s.empty(); }
 };
 
+/// 中央値と、中央値からの絶対偏差の和を保つ多重集合
 template <typename T = long long>
 struct MedianKeeper {
   std::multiset<T> lo, hi;  // lo の最大が中央値。|lo| = |hi| または |hi| + 1
@@ -198,11 +232,13 @@ struct MedianKeeper {
       hi.erase(it);
     }
   }
+  /// x を追加する。O(log n)
   void insert(const T& x) {
     if (lo.empty() || !(*lo.rbegin() < x)) lo.insert(x), slo += x;
     else hi.insert(x), shi += x;
     balance();
   }
+  /// 入っている値 x を 1 個削除する。O(log n)
   void erase(const T& x) {
     auto it = lo.find(x);
     if (it != lo.end()) {
@@ -214,20 +250,25 @@ struct MedianKeeper {
     }
     balance();
   }
+  /// 要素数を返す。O(1)
   std::size_t size() const { return lo.size() + hi.size(); }
+  /// 下側の中央値を返す（非空）。O(1)
   const T& median() const { return *lo.rbegin(); }
+  /// Σ |x − 中央値| を返す。O(1)
   T abs_sum() const {
     const T m = median();
     return m * static_cast<T>(lo.size()) - slo + shi - m * static_cast<T>(hi.size());
   }
 };
 
+/// 大きい方から k 個の和を保つ多重集合
 template <typename T = long long>
 struct TopKSum {
   std::size_t k;
   std::multiset<T> top, rest;  // top は大きい方 k 個
   T s{};
 
+  /// k を指定して作る
   explicit TopKSum(std::size_t k_) : k(k_) {}
   void balance() {
     while (top.size() > k) {
@@ -251,10 +292,12 @@ struct TopKSum {
       s += y - x;
     }
   }
+  /// x を追加する。O(log n)
   void insert(const T& x) {
     top.insert(x), s += x;
     balance();
   }
+  /// 入っている値 x を 1 個削除する。O(log n)
   void erase(const T& x) {
     auto it = rest.find(x);
     if (it != rest.end()) {
@@ -266,15 +309,19 @@ struct TopKSum {
     }
     balance();
   }
+  /// 大きい方から min(k, 個数) 個の和を返す。O(1)
   T sum() const { return s; }
+  /// 要素数を返す。O(1)
   std::size_t size() const { return top.size() + rest.size(); }
 };
 
+/// 半開区間の和集合を互いに素な区間で持つ集合
 template <typename T = long long>
 struct IntervalSet {
   std::map<T, T> m;  // 左端 → 右端
   T total{};
 
+  /// [l, r) を加える。O((触れた区間数 + 1) log n)
   void insert(T l, T r) {
     if (!(l < r)) return;
     auto it = m.upper_bound(l);
@@ -295,6 +342,7 @@ struct IntervalSet {
     m[l] = r;
     total += r - l;
   }
+  /// [l, r) を取り除く。O((触れた区間数 + 1) log n)
   void erase(T l, T r) {
     if (!(l < r)) return;
     auto it = m.upper_bound(l);
@@ -320,6 +368,7 @@ struct IntervalSet {
       }
     }
   }
+  /// x を含む区間を返す（無ければ nullopt）。O(log n)
   std::optional<std::pair<T, T>> find(T x) const {
     auto it = m.upper_bound(x);
     if (it == m.begin()) return std::nullopt;
@@ -327,20 +376,26 @@ struct IntervalSet {
     if (x < it->second) return std::make_pair(it->first, it->second);
     return std::nullopt;
   }
+  /// x が含まれるか。O(log n)
   bool contains(T x) const { return find(x).has_value(); }
+  /// 被覆された長さの合計を返す。O(1)
   T covered() const { return total; }
+  /// x 以上で含まれない最小の値を返す。O(log n)
   T next_free(T x) const {
     auto f = find(x);
     return f ? f->second : x;
   }
+  /// 区間の一覧を昇順で返す。O(区間数)
   std::vector<std::pair<T, T>> intervals() const { return {m.begin(), m.end()}; }
 };
 
+/// [lo, hi) を区間ごとに色で塗り分けて持つ（隣接する同色は併合）
 template <typename T = long long, typename V = long long>
 struct IntervalMap {
   std::map<T, V> m;  // 左端 → 色（右端は次のキー）
   T lo, hi;
 
+  /// [lo, hi) 全体を init で塗った状態で作る
   IntervalMap(T lo_, T hi_, V init) : lo(lo_), hi(hi_) {
     assert(lo_ < hi_);
     m[lo] = init;
@@ -352,6 +407,7 @@ struct IntervalMap {
     --it;
     return m.emplace_hint(std::next(it), x, it->second);
   }
+  /// [l, r) を v で塗り、上書きされた各区間で f(l', r', 旧色) を呼ぶ。O((区間数 + 1) log n)
   template <typename F>
   void assign(T l, T r, V v, F f) {
     assert(lo <= l && l <= r && r <= hi);
@@ -365,13 +421,16 @@ struct IntervalMap {
     if (nx->first != hi && nx->second == v) m.erase(nx);
     if (it != m.begin() && std::prev(it)->second == v) m.erase(it);
   }
+  /// [l, r) を v で塗る。O((区間数 + 1) log n)
   void assign(T l, T r, V v) {
     assign(l, r, v, [](T, T, const V&) {});
   }
+  /// x の色を返す。O(log n)
   const V& get(T x) const {
     assert(lo <= x && x < hi);
     return std::prev(m.upper_bound(x))->second;
   }
+  /// [l, r) 内の {l', r', 色} の列を返す。O(区間数 + log n)
   std::vector<std::tuple<T, T, V>> segments(T l, T r) const {
     std::vector<std::tuple<T, T, V>> res;
     if (!(l < r)) return res;
@@ -384,15 +443,18 @@ struct IntervalMap {
   }
 };
 
+/// 多重集合の mex を保つ（値 0..N−1 が対象）
 struct DynamicMex {
   int n;
   std::vector<int> cnt;
   std::set<int> missing;
   std::map<long long, int> outside;
 
+  /// 値の範囲 N を指定して作る。O(N log N)
   explicit DynamicMex(int n_) : n(n_), cnt(static_cast<std::size_t>(n_), 0) {
     for (int i = 0; i <= n; i++) missing.insert(i);
   }
+  /// x を追加する。O(log N)
   void insert(long long x) {
     if (x < 0 || x >= n) {
       outside[x]++;
@@ -400,6 +462,7 @@ struct DynamicMex {
     }
     if (cnt[static_cast<std::size_t>(x)]++ == 0) missing.erase(static_cast<int>(x));
   }
+  /// x を 1 個削除する。O(log N)
   void erase(long long x) {
     if (x < 0 || x >= n) {
       auto it = outside.find(x);
@@ -410,9 +473,11 @@ struct DynamicMex {
     assert(cnt[static_cast<std::size_t>(x)] > 0);
     if (--cnt[static_cast<std::size_t>(x)] == 0) missing.insert(static_cast<int>(x));
   }
+  /// 含まれない最小の非負整数を返す。O(1)
   int mex() const { return *missing.begin(); }
 };
 
+/// 順序統計つき多重集合（乱択 treap）
 template <typename T = long long>
 struct OrderedMultiset {
   struct Node {
@@ -454,7 +519,9 @@ struct OrderedMultiset {
     upd(b);
     return b;
   }
+  /// 要素数を返す。O(1)
   int size() const { return sz(root); }
+  /// k を追加する。期待 O(log n)
   void insert(const T& k) {
     int id;
     if (!free_ids.empty()) {
@@ -468,6 +535,7 @@ struct OrderedMultiset {
     auto [a, b] = split(root, k, true);
     root = merge(merge(a, id), b);
   }
+  /// k を 1 個削除し、削除できたら true。期待 O(log n)
   bool erase(const T& k) {
     auto [a, bc] = split(root, k, true);
     auto [b, c] = split(bc, k, false);  // b はちょうど k の節点
@@ -480,6 +548,7 @@ struct OrderedMultiset {
     root = merge(merge(a, b), c);
     return ok;
   }
+  /// k 未満の個数を返す。期待 O(log n)
   int count_less(const T& k) const {
     int x = root, res = 0;
     while (x >= 0) {
@@ -489,6 +558,7 @@ struct OrderedMultiset {
     }
     return res;
   }
+  /// k 以下の個数を返す。期待 O(log n)
   int count_less_equal(const T& k) const {
     int x = root, res = 0;
     while (x >= 0) {
@@ -498,7 +568,9 @@ struct OrderedMultiset {
     }
     return res;
   }
+  /// k の個数を返す。期待 O(log n)
   int count(const T& k) const { return count_less_equal(k) - count_less(k); }
+  /// 小さい方から k 番目（0 始まり）を返す。期待 O(log n)
   const T& kth(int k) const {
     assert(0 <= k && k < size());
     int x = root;
@@ -516,10 +588,12 @@ struct OrderedMultiset {
   }
 };
 
+/// [0, N) の整数集合（64 分木のビット列、前後の要素を高速に探す）
 struct IntegerSet {
   int n, cnt = 0;
   std::vector<std::vector<std::uint64_t>> b;  // b[0] が葉の段
 
+  /// 範囲 N を指定して作る。O(N / 64)
   explicit IntegerSet(int n_) : n(n_) {
     std::size_t m = static_cast<std::size_t>(n);
     do {
@@ -527,9 +601,11 @@ struct IntegerSet {
       b.emplace_back(std::max<std::size_t>(m, 1), 0);
     } while (m > 1);
   }
+  /// x が含まれるか。O(1)
   bool contains(int x) const {
     return b[0][static_cast<std::size_t>(x) >> 6] >> (static_cast<unsigned>(x) & 63) & 1;
   }
+  /// x を追加し、新規なら true。O(log_64 N)
   bool insert(int x) {
     assert(0 <= x && x < n);
     if (contains(x)) return false;
@@ -541,6 +617,7 @@ struct IntegerSet {
     cnt++;
     return true;
   }
+  /// x を削除し、あれば true。O(log_64 N)
   bool erase(int x) {
     assert(0 <= x && x < n);
     if (!contains(x)) return false;
@@ -553,7 +630,9 @@ struct IntegerSet {
     cnt--;
     return true;
   }
+  /// 要素数を返す。O(1)
   int size() const { return cnt; }
+  /// x 以上の最小の要素を返す（無ければ −1）。O(log_64 N)
   int next(int x) const {
     if (x < 0) x = 0;
     if (x >= n) return -1;
@@ -570,6 +649,7 @@ struct IntegerSet {
     }
     return -1;
   }
+  /// x 以下の最大の要素を返す（無ければ −1）。O(log_64 N)
   int prev(int x) const {
     if (x >= n) x = n - 1;
     if (x < 0) return -1;

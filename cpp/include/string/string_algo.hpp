@@ -24,6 +24,7 @@
 
 namespace amentorimaru {
 
+/// z[i] = s と s[i..] の最長共通接頭辞長を返す（Z-algorithm）。O(n)
 template <typename S>
 std::vector<int> z_algorithm(const S& s) {
   const int n = static_cast<int>(s.size());
@@ -39,6 +40,7 @@ std::vector<int> z_algorithm(const S& s) {
   return z;
 }
 
+/// 失敗関数（最長の真の接頭辞かつ接尾辞の長さ）を返す。O(n)
 template <typename S>
 std::vector<int> prefix_function(const S& s) {
   std::vector<int> pi(s.size(), 0);
@@ -51,6 +53,7 @@ std::vector<int> prefix_function(const S& s) {
   return pi;
 }
 
+/// pat が現れる開始位置をすべて返す（KMP）。O(n + m)
 template <typename S>
 std::vector<int> kmp_search(const S& text, const S& pat) {
   assert(!pat.empty());
@@ -69,6 +72,7 @@ std::vector<int> kmp_search(const S& text, const S& pat) {
   return res;
 }
 
+/// 各中心の回文半径 {奇数長, 偶数長} を返す（Manacher）。O(n)
 template <typename S>
 std::pair<std::vector<int>, std::vector<int>> manacher(const S& s) {
   const int n = static_cast<int>(s.size());
@@ -88,6 +92,7 @@ std::pair<std::vector<int>, std::vector<int>> manacher(const S& s) {
   return {odd, even};
 }
 
+/// 最小周期を返す。O(n)
 template <typename S>
 int minimum_period(const S& s) {
   assert(!s.empty());
@@ -95,6 +100,7 @@ int minimum_period(const S& s) {
   return static_cast<int>(s.size()) - pi.back();
 }
 
+/// 辞書順最小の巡回シフトの開始位置を返す。O(n)
 template <typename S>
 int min_rotation(const S& s) {
   const int n = static_cast<int>(s.size());
@@ -119,10 +125,12 @@ int min_rotation(const S& s) {
   return std::min(i, j);
 }
 
+/// 部分列オートマトン（next[i][c] は i 以降で c が最初に現れる位置）
 struct SubsequenceAutomaton {
   int n, sigma;
   char base;
   std::vector<std::vector<int>> next;  // (n+1) × sigma
+  /// s から作る。O(n σ)
   explicit SubsequenceAutomaton(const std::string& s, int sigma_ = 26, char base_ = 'a')
       : n(static_cast<int>(s.size())), sigma(sigma_), base(base_), next(s.size() + 1, std::vector<int>(static_cast<std::size_t>(sigma_), static_cast<int>(s.size()))) {
     for (std::size_t i = s.size(); i-- > 0;) {
@@ -132,6 +140,7 @@ struct SubsequenceAutomaton {
       next[i][static_cast<std::size_t>(c)] = static_cast<int>(i);
     }
   }
+  /// t が s の部分列か。O(|t|)
   bool contains(const std::string& t) const {
     int pos = 0;
     for (char ch : t) {

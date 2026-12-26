@@ -28,7 +28,7 @@
 // - Point3<T>  + - スカラー倍、dot3、cross3、norm3
 // - convex_hull3d(ps)  4 点以上で同一平面上にない点列の凸包の面（外向きに反時計回りの添字 3 つ組）。
 //   4 点以上が同一平面上にあると面が三角形に分かれる。各点の追加で全面を走査して O(n²)
-// 型の既定（guide/types.md）: Point3<T> の T を省略すると long long。Point3 q{1, 2, 3} は C++17・C++20 とも Point3<long long>、
+// 型の既定: Point3<T> の T を省略すると long long。Point3 q{1, 2, 3} は C++17・C++20 とも Point3<long long>、
 // 初期値の型は std::common_type で決めた共通型に default_sum_t をかける（整数だけなら long long、double を含めば double、float だけなら float、long double を含めば long double）。
 
 #include <algorithm>
@@ -49,11 +49,13 @@
 
 namespace amentorimaru {
 
+/// 円（中心 c、半径 r）
 struct Circle {
   PointD c;
   double r;
 };
 
+/// 2 円の位置関係（4 離れる、3 外接、2 交わる、1 内接、0 含む、−1 一致）を返す。O(1)
 inline int circle_relation(const Circle& a, const Circle& b) {
   double d = abs(a.c - b.c);
   if (sgn(d) == 0 && sgn(a.r - b.r) == 0) return -1;
@@ -64,6 +66,7 @@ inline int circle_relation(const Circle& a, const Circle& b) {
   return 0;
 }
 
+/// 円と直線 ab の交点（0〜2 個）を返す。O(1)
 inline std::vector<PointD> circle_line_intersection(const Circle& c, const PointD& a, const PointD& b) {
   PointD h = projection(c.c, a, b);
   double d2 = norm2(h - c.c), r2 = c.r * c.r;
@@ -74,6 +77,7 @@ inline std::vector<PointD> circle_line_intersection(const Circle& c, const Point
   return {h - u * t, h + u * t};
 }
 
+/// 2 円の交点を返す（同じ円なら nullopt）。O(1)
 inline std::optional<std::vector<PointD>> circle_circle_intersection(const Circle& a, const Circle& b) {
   int rel = circle_relation(a, b);
   if (rel == -1) return std::nullopt;
@@ -89,6 +93,7 @@ inline std::optional<std::vector<PointD>> circle_circle_intersection(const Circl
   return std::vector<PointD>{base - n * y, base + n * y};
 }
 
+/// p から引いた接線の接点を返す。O(1)
 inline std::vector<PointD> tangent_points(const Circle& c, const PointD& p) {
   double d2 = norm2(p - c.c), r2 = c.r * c.r;
   if (sgn(d2 - r2) < 0) return {};
@@ -99,6 +104,7 @@ inline std::vector<PointD> tangent_points(const Circle& c, const PointD& p) {
   return r ? *r : std::vector<PointD>{};
 }
 
+/// 2 円の共通接線を返す（同じ円なら nullopt）。O(1)
 inline std::optional<std::vector<std::pair<PointD, PointD>>> common_tangents(const Circle& a, const Circle& b) {
   if (circle_relation(a, b) == -1) return std::nullopt;
   std::vector<std::pair<PointD, PointD>> res;
@@ -124,6 +130,7 @@ inline std::optional<std::vector<std::pair<PointD, PointD>>> common_tangents(con
   return res;
 }
 
+/// 外心を返す。O(1)
 inline PointD circumcenter(const PointD& a, const PointD& b, const PointD& c) {
   PointD u = b - a, v = c - a;
   double d = 2 * cross(u, v);
@@ -131,23 +138,28 @@ inline PointD circumcenter(const PointD& a, const PointD& b, const PointD& c) {
   double u2 = norm2(u), v2 = norm2(v);
   return a + PointD{v.y * u2 - u.y * v2, u.x * v2 - v.x * u2} / d;
 }
+/// 外接円を返す。O(1)
 inline Circle circumcircle(const PointD& a, const PointD& b, const PointD& c) {
   PointD o = circumcenter(a, b, c);
   return {o, abs(a - o)};
 }
+/// 内心を返す。O(1)
 inline PointD incenter(const PointD& a, const PointD& b, const PointD& c) {
   double la = abs(b - c), lb = abs(c - a), lc = abs(a - b);
   return (a * la + b * lb + c * lc) / (la + lb + lc);
 }
+/// 内接円を返す。O(1)
 inline Circle incircle(const PointD& a, const PointD& b, const PointD& c) {
   PointD i = incenter(a, b, c);
   return {i, dist_point_line(i, a, b)};
 }
+/// 垂心を返す。O(1)
 inline PointD orthocenter(const PointD& a, const PointD& b, const PointD& c) {
   PointD o = circumcenter(a, b, c);
   return a + b + c - o * 2.0;
 }
 
+/// 最小包含円を返す。期待 O(n)
 inline Circle min_enclosing_circle(std::vector<PointD> ps) {
   assert(!ps.empty());
   for (std::size_t i = ps.size(); i > 1; i--) std::swap(ps[i - 1], ps[static_cast<std::size_t>(random::rng() % i)]);
@@ -177,6 +189,7 @@ inline Circle min_enclosing_circle(std::vector<PointD> ps) {
   return c;
 }
 
+/// 2 円の共通部分の面積を返す。O(1)
 inline double circle_intersection_area(const Circle& a, const Circle& b) {
   double d = abs(a.c - b.c);
   if (sgn(d - (a.r + b.r)) >= 0) return 0.0;
@@ -192,6 +205,7 @@ inline double circle_intersection_area(const Circle& a, const Circle& b) {
   return part(a.r, b.r) + part(b.r, a.r);
 }
 
+/// 凸多角形を有向直線 a → b で切った左側を返す。O(n)
 template <typename T>
 std::vector<PointD> convex_cut(const std::vector<Point2<T>>& poly, const Point2<T>& a, const Point2<T>& b) {
   std::vector<PointD> res;
@@ -206,6 +220,7 @@ std::vector<PointD> convex_cut(const std::vector<Point2<T>>& poly, const Point2<
   return res;
 }
 
+/// box から半平面（有向直線の左側）を順に切った凸多角形を返す。O(n²)
 inline std::vector<PointD> half_plane_intersection(std::vector<PointD> box, const std::vector<std::pair<PointD, PointD>>& hs) {
   for (const auto& [a, b] : hs) {
     box = convex_cut(box, a, b);
@@ -214,6 +229,7 @@ inline std::vector<PointD> half_plane_intersection(std::vector<PointD> box, cons
   return box;
 }
 
+/// 凸多角形の Minkowski 和を返す。O(n + m)
 template <typename T>
 std::vector<Point2<T>> minkowski_sum(std::vector<Point2<T>> P, std::vector<Point2<T>> Q) {
   auto rot = [](std::vector<Point2<T>>& v) {
@@ -371,6 +387,7 @@ struct Builder {
 };
 }  // namespace delaunay_detail
 
+/// Delaunay 三角形分割（反時計回りの添字 3 つ組）を返す。O(n log n)
 inline std::vector<std::array<int, 3>> delaunay(const std::vector<Point2<long long>>& ps) {
   using namespace delaunay_detail;
   const std::size_t n = ps.size();
@@ -411,6 +428,7 @@ inline std::vector<std::array<int, 3>> delaunay(const std::vector<Point2<long lo
   return res;
 }
 
+/// 矩形 [lo, hi] で切った各母点の Voronoi 領域を返す。O(n log n + Σ 次数²)
 inline std::vector<std::vector<PointD>> voronoi(const std::vector<Point2<long long>>& ps, const PointD& lo, const PointD& hi) {
   const std::size_t n = ps.size();
   std::vector<std::vector<int>> adj(n);
@@ -447,14 +465,17 @@ inline std::vector<std::vector<PointD>> voronoi(const std::vector<Point2<long lo
   return cells;
 }
 
+/// (x + y, x − y) を返す（Manhattan 距離を Chebyshev 距離にする）。O(1)
 template <typename T>
 Point2<T> to_chebyshev(const Point2<T>& p) {
   return {p.x + p.y, p.x - p.y};
 }
 
+/// 三次元の点・ベクトル
 template <typename T = long long>
 struct Point3 {
   T x = T(), y = T(), z = T();
+  /// 和・差・スカラー倍・比較 + − * ==。O(1)
   Point3 operator+(const Point3& o) const { return {x + o.x, y + o.y, z + o.z}; }
   Point3 operator-(const Point3& o) const { return {x - o.x, y - o.y, z - o.z}; }
   Point3 operator*(T k) const { return {x * k, y * k, z * k}; }
@@ -465,19 +486,23 @@ template <typename U>
 Point3(U, U, U) -> Point3<default_coord_t<U>>;
 template <typename U, typename V, typename W>
 Point3(U, V, W) -> Point3<default_coord_t<U, V, W>>;
+/// 内積を返す。O(1)
 template <typename T>
 T dot3(const Point3<T>& a, const Point3<T>& b) {
   return a.x * b.x + a.y * b.y + a.z * b.z;
 }
+/// 外積を返す。O(1)
 template <typename T>
 Point3<T> cross3(const Point3<T>& a, const Point3<T>& b) {
   return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
 }
+/// 長さを返す。O(1)
 template <typename T>
 double norm3(const Point3<T>& a) {
   return std::sqrt(static_cast<double>(dot3(a, a)));
 }
 
+/// 三次元凸包の面（外向き反時計回りの添字 3 つ組）を返す。O(n²)
 template <typename T>
 std::vector<std::array<int, 3>> convex_hull3d(const std::vector<Point3<T>>& ps) {
   const std::size_t n = ps.size();

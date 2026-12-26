@@ -70,6 +70,7 @@ std::vector<T> fps_log(const std::vector<T>& f, std::size_t n);
 template <typename T>
 std::vector<T> fps_exp(const std::vector<T>& f, std::size_t n);
 
+/// 多項式の和を返す。O(n)
 template <typename T>
 std::vector<T> poly_add(std::vector<T> a, const std::vector<T>& b) {
   if (a.size() < b.size()) a.resize(b.size(), T());
@@ -77,6 +78,7 @@ std::vector<T> poly_add(std::vector<T> a, const std::vector<T>& b) {
   fps_detail::trim(a);
   return a;
 }
+/// 多項式の差を返す。O(n)
 template <typename T>
 std::vector<T> poly_sub(std::vector<T> a, const std::vector<T>& b) {
   if (a.size() < b.size()) a.resize(b.size(), T());
@@ -84,6 +86,7 @@ std::vector<T> poly_sub(std::vector<T> a, const std::vector<T>& b) {
   fps_detail::trim(a);
   return a;
 }
+/// 多項式の積を返す（modint は NTT か任意 mod 畳み込み、それ以外は素朴法）。O(M(n))
 template <typename T>
 std::vector<T> poly_mul(const std::vector<T>& a, const std::vector<T>& b) {
   if (a.empty() || b.empty()) return {};
@@ -131,6 +134,7 @@ std::vector<T> inv_generic(const std::vector<T>& f, std::size_t n) {
 }
 }  // namespace fps_detail
 
+/// {商, 余り} を返す（b の最高次は非零、末尾の 0 は落とす）。O(M(n))
 template <typename T>
 std::pair<std::vector<T>, std::vector<T>> poly_divmod(std::vector<T> a, std::vector<T> b) {
   fps_detail::trim(a), fps_detail::trim(b);
@@ -161,15 +165,18 @@ std::pair<std::vector<T>, std::vector<T>> poly_divmod(std::vector<T> a, std::vec
   fps_detail::trim(r), fps_detail::trim(quo);
   return {quo, r};
 }
+/// 商を返す。O(M(n))
 template <typename T>
 std::vector<T> poly_div(const std::vector<T>& a, const std::vector<T>& b) {
   return poly_divmod(a, b).first;
 }
+/// 余りを返す。O(M(n))
 template <typename T>
 std::vector<T> poly_mod(const std::vector<T>& a, const std::vector<T>& b) {
   return poly_divmod(a, b).second;
 }
 
+/// 微分を返す。O(n)
 template <typename T>
 std::vector<T> fps_derivative(const std::vector<T>& f) {
   if (f.size() <= 1) return {};
@@ -177,6 +184,7 @@ std::vector<T> fps_derivative(const std::vector<T>& f) {
   for (std::size_t i = 1; i < f.size(); i++) r[i - 1] = f[i] * T(static_cast<long long>(i));
   return r;
 }
+/// 積分（定数項 0）を返す。O(n)
 template <typename T>
 std::vector<T> fps_integral(const std::vector<T>& f) {
   std::vector<T> r(f.size() + 1, T());
@@ -215,7 +223,7 @@ template <typename T>
 void check_length(std::size_t n) {
   if (n > std::vector<T>().max_size() / 4) ntt_detail::fail("fps: 要求された長さが大きすぎる");
 }
-// ---- NTT が使える modint 向けの高速版（guide/fps-performance.md の手順 1〜3） ----
+// ---- NTT が使える modint 向けの高速版 ----
 template <typename T>
 bool fast_ok(std::size_t n) {
   if constexpr (is_modint_v<T>) {
@@ -356,6 +364,7 @@ std::vector<T> sparse_solve(int op, const std::vector<T>& f, std::size_t n, cons
 }
 }  // namespace fps_detail
 
+/// 1 / f の先頭 n 項を返す（f[0] は可逆）。O(M(n))
 template <typename T>
 std::vector<T> fps_inv(const std::vector<T>& f, std::size_t n) {
   assert(!f.empty() && f[0] != T());
@@ -370,6 +379,7 @@ std::vector<T> fps_inv(const std::vector<T>& f, std::size_t n) {
     if (fps_detail::fast_ok<T>(n)) return fps_detail::inv_fast(f, n);
   return fps_detail::inv_generic(f, n);
 }
+/// log f の先頭 n 項を返す（f[0] = 1）。O(M(n))
 template <typename T>
 std::vector<T> fps_log(const std::vector<T>& f, std::size_t n) {
   assert(!f.empty() && f[0] == T(1));
@@ -384,6 +394,7 @@ std::vector<T> fps_log(const std::vector<T>& f, std::size_t n) {
     if (fps_detail::fast_ok<T>(n)) return fps_detail::log_fast(f, n);
   return fps_detail::log_generic(f, n);
 }
+/// exp f の先頭 n 項を返す（f[0] = 0）。O(M(n))
 template <typename T>
 std::vector<T> fps_exp(const std::vector<T>& f, std::size_t n) {
   assert(f.empty() || f[0] == T());
@@ -401,6 +412,7 @@ std::vector<T> fps_exp(const std::vector<T>& f, std::size_t n) {
 
 
 
+/// f^k の先頭 n 項を返す（f の先頭の 0 も可）。O(M(n))
 template <typename T>
 std::vector<T> fps_pow(const std::vector<T>& f, std::uint64_t k, std::size_t n) {
   std::vector<T> res(n, T());
@@ -430,6 +442,7 @@ std::vector<T> fps_pow(const std::vector<T>& f, std::uint64_t k, std::size_t n) 
   return res;
 }
 
+/// √f の先頭 n 項を返す（s0² = f[0] の s0 を渡す）。O(M(n))
 template <typename T>
 std::vector<T> fps_sqrt(const std::vector<T>& f, std::size_t n, T s0) {
   assert(!f.empty() && f[0] != T() && s0 * s0 == f[0]);
@@ -445,6 +458,7 @@ std::vector<T> fps_sqrt(const std::vector<T>& f, std::size_t n, T s0) {
   return g;
 }
 
+/// f(g(x)) の先頭 n 項を返す（g[0] = 0）。O(n M(n))
 template <typename T>
 std::vector<T> fps_compose(const std::vector<T>& f, const std::vector<T>& g, std::size_t n) {
   assert(g.empty() || g[0] == T());
@@ -460,6 +474,7 @@ std::vector<T> fps_compose(const std::vector<T>& f, const std::vector<T>& g, std
   return res;
 }
 
+/// f(g(x)) = x となる g の先頭 n 項を返す（f[0] = 0、f[1] は可逆）。O(n M(n))
 template <typename T>
 std::vector<T> fps_compositional_inverse(const std::vector<T>& f, std::size_t n) {
   assert(f.size() >= 2 && f[0] == T() && f[1] != T());
@@ -478,6 +493,7 @@ std::vector<T> fps_compositional_inverse(const std::vector<T>& f, std::size_t n)
   return res;
 }
 
+/// f(x + c) の係数を返す。O(n²)
 template <typename T>
 std::vector<T> taylor_shift(const std::vector<T>& f, T c) {
   std::vector<T> res;
@@ -490,6 +506,7 @@ std::vector<T> taylor_shift(const std::vector<T>& f, T c) {
   return res;
 }
 
+/// 各 xs[i] での f の値を返す。O(M(n) log n)
 template <typename T>
 std::vector<T> multipoint_eval(const std::vector<T>& f, const std::vector<T>& xs) {
   const std::size_t m = xs.size();
@@ -525,6 +542,7 @@ std::vector<T> multipoint_eval(const std::vector<T>& f, const std::vector<T>& xs
   return res;
 }
 
+/// 点 (xs[i], ys[i]) を通る次数 n 未満の多項式を返す。O(n²)
 template <typename T>
 std::vector<T> interpolate(const std::vector<T>& xs, const std::vector<T>& ys) {
   assert(xs.size() == ys.size());
@@ -544,6 +562,7 @@ std::vector<T> interpolate(const std::vector<T>& xs, const std::vector<T>& ys) {
   return res;
 }
 
+/// f(0..n−1) = ys の補間多項式の f(x) を返す。O(n + log mod)
 template <typename T>
 T lagrange_equally_spaced(const std::vector<T>& ys, T x) {
   const std::size_t n = ys.size();
@@ -566,6 +585,7 @@ T lagrange_equally_spaced(const std::vector<T>& ys, T x) {
   return res;
 }
 
+/// 有限差分の表 d[k][i] を返す。O(n²)
 template <typename T>
 std::vector<std::vector<T>> finite_differences(const std::vector<T>& ys) {
   std::vector<std::vector<T>> d;
@@ -580,6 +600,7 @@ std::vector<std::vector<T>> finite_differences(const std::vector<T>& ys) {
   return d;
 }
 
+/// a[i] = Σ c[j] a[i−1−j] の a[n] を返す。O(k² log n)
 template <typename T>
 T kitamasa(const std::vector<T>& c, const std::vector<T>& a, std::uint64_t n) {
   const std::size_t k = c.size();
@@ -609,6 +630,7 @@ T kitamasa(const std::vector<T>& c, const std::vector<T>& a, std::uint64_t n) {
   return v;
 }
 
+/// [x^n] P(x) / Q(x) を返す（Q[0] は可逆）。O(M(k) log n)
 template <typename T>
 T bostan_mori(std::vector<T> P, std::vector<T> Q, std::uint64_t n) {
   assert(!Q.empty() && Q[0] != T());
@@ -625,6 +647,7 @@ T bostan_mori(std::vector<T> P, std::vector<T> Q, std::uint64_t n) {
   return (P.empty() ? T() : P[0]) / Q[0];
 }
 
+/// 列 s に合う最短の線形漸化式の係数 c を返す。O(n²)
 template <typename T>
 std::vector<T> berlekamp_massey(const std::vector<T>& s) {
   std::vector<T> C{T(1)}, B{T(1)};

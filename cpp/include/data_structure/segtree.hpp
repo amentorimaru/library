@@ -18,7 +18,7 @@
 // - DualSegTree seg(n, composition, id)  apply(l, r, f) と、位置 i にかかった作用の合成 get(i)。
 //   作用は後から加えたものが外側（composition(新, 旧)）。各 O(log n)
 // - SparseTable st(v, op)  op は結合的かつ冪等（min、max、gcd など）。prod(l, r) は l < r。構築 O(n log n)、質問 O(1)
-// 型の既定（guide/types.md）: RangeAddMin・RangeAssignSum・RangeAffineSum の T を省略すると long long。
+// 型の既定: RangeAddMin・RangeAssignSum・RangeAffineSum の T を省略すると long long。
 
 #include <cassert>
 #include <cstddef>
@@ -30,6 +30,7 @@
 
 namespace amentorimaru {
 
+/// 一点更新・区間積の Segment Tree（op は結合的、e は単位元）
 template <typename S, typename Op>
 struct SegTree {
   int n = 0, size = 1, log = 0;
@@ -37,7 +38,9 @@ struct SegTree {
   Op op;
   S e;
 
+  /// 長さ n を e で埋めて作る。O(n)
   SegTree(int n_, Op op_, S e_) : SegTree(std::vector<S>(static_cast<std::size_t>(n_), e_), op_, e_) {}
+  /// 列 v から作る。O(n)
   SegTree(const std::vector<S>& v, Op op_, S e_) : n(static_cast<int>(v.size())), op(op_), e(e_) {
     while (size < n) size <<= 1, log++;
     d.assign(2 * static_cast<std::size_t>(size), e);
@@ -45,16 +48,19 @@ struct SegTree {
     for (int i = size - 1; i >= 1; i--) update(i);
   }
   void update(int k) { d[static_cast<std::size_t>(k)] = op(d[static_cast<std::size_t>(2 * k)], d[static_cast<std::size_t>(2 * k + 1)]); }
+  /// a[p] = x にする。O(log n)
   void set(int p, S x) {
     assert(0 <= p && p < n);
     p += size;
     d[static_cast<std::size_t>(p)] = x;
     for (int i = 1; i <= log; i++) update(p >> i);
   }
+  /// a[p] を返す。O(1)
   S get(int p) const {
     assert(0 <= p && p < n);
     return d[static_cast<std::size_t>(p + size)];
   }
+  /// op(a[l], …, a[r−1]) を返す。O(log n)
   S prod(int l, int r) const {
     assert(0 <= l && l <= r && r <= n);
     S sml = e, smr = e;
@@ -66,7 +72,9 @@ struct SegTree {
     }
     return op(sml, smr);
   }
+  /// 全体の積を返す。O(1)
   S all_prod() const { return d[1]; }
+  /// pred(prod(l, r)) が真となる最大の r を返す（pred(e) は真）。O(log n)
   template <typename F>
   int max_right(int l, F pred) const {
     assert(0 <= l && l <= n && pred(e));
@@ -86,6 +94,7 @@ struct SegTree {
     } while ((l & -l) != l);
     return n;
   }
+  /// pred(prod(l, r)) が真となる最小の l を返す。O(log n)
   template <typename F>
   int min_left(int r, F pred) const {
     assert(0 <= r && r <= n && pred(e));
@@ -108,6 +117,7 @@ struct SegTree {
   }
 };
 
+/// 区間作用・区間積の遅延 Segment Tree（mapping(f, x) で作用、composition(f, g) は g の後に f）
 template <typename S, typename F, typename Op, typename Mapping, typename Composition>
 struct LazySegTree {
   int n = 0, size = 1, log = 0;
@@ -119,8 +129,10 @@ struct LazySegTree {
   Composition composition;
   F id;
 
+  /// 長さ n を e で埋めて作る。O(n)
   LazySegTree(int n_, Op op_, S e_, Mapping m_, Composition c_, F id_)
       : LazySegTree(std::vector<S>(static_cast<std::size_t>(n_), e_), op_, e_, m_, c_, id_) {}
+  /// 列 v から作る。O(n)
   LazySegTree(const std::vector<S>& v, Op op_, S e_, Mapping m_, Composition c_, F id_)
       : n(static_cast<int>(v.size())), op(op_), e(e_), mapping(m_), composition(c_), id(id_) {
     while (size < n) size <<= 1, log++;
@@ -141,6 +153,7 @@ struct LazySegTree {
     lz[static_cast<std::size_t>(k)] = id;
   }
 
+  /// a[p] = x にする。O(log n)
   void set(int p, S x) {
     assert(0 <= p && p < n);
     p += size;
@@ -148,12 +161,14 @@ struct LazySegTree {
     d[static_cast<std::size_t>(p)] = x;
     for (int i = 1; i <= log; i++) update(p >> i);
   }
+  /// a[p] を返す。O(log n)
   S get(int p) {
     assert(0 <= p && p < n);
     p += size;
     for (int i = log; i >= 1; i--) push(p >> i);
     return d[static_cast<std::size_t>(p)];
   }
+  /// op(a[l], …, a[r−1]) を返す。O(log n)
   S prod(int l, int r) {
     assert(0 <= l && l <= r && r <= n);
     if (l == r) return e;
@@ -170,7 +185,9 @@ struct LazySegTree {
     }
     return op(sml, smr);
   }
+  /// 全体の積を返す。O(1)
   S all_prod() const { return d[1]; }
+  /// a[p] に作用 f をかける。O(log n)
   void apply(int p, const F& f) {
     assert(0 <= p && p < n);
     p += size;
@@ -178,6 +195,7 @@ struct LazySegTree {
     d[static_cast<std::size_t>(p)] = mapping(f, d[static_cast<std::size_t>(p)]);
     for (int i = 1; i <= log; i++) update(p >> i);
   }
+  /// [l, r) に作用 f をかける。O(log n)
   void apply(int l, int r, const F& f) {
     assert(0 <= l && l <= r && r <= n);
     if (l == r) return;
@@ -258,51 +276,72 @@ std::vector<SumLen<T>> with_len(const std::vector<U>& v) {
 }
 }  // namespace detail
 
+/// 区間加算・区間最小
 template <typename T = long long>
 struct RangeAddMin {
   LazySegTree<T, T, detail::MinOp<T>, detail::AddMap<T>, detail::AddComp<T>> seg;
+  /// 列 v から作る（inf は空区間の最小値）。O(n)
   explicit RangeAddMin(const std::vector<T>& v, T inf)
       : seg(v, detail::MinOp<T>(), inf, detail::AddMap<T>(), detail::AddComp<T>(), T(0)) {}
+  /// 長さ n の全 0 で作る。O(n)
   RangeAddMin(int n, T inf) : RangeAddMin(std::vector<T>(static_cast<std::size_t>(n), T(0)), inf) {}
+  /// [l, r) に x を加える。O(log n)
   void add(int l, int r, T x) { seg.apply(l, r, x); }
+  /// [l, r) の最小値を返す。O(log n)
   T min(int l, int r) { return seg.prod(l, r); }
+  /// a[i] = x にする。O(log n)
   void set(int i, T x) { seg.set(i, x); }
+  /// a[i] を返す。O(log n)
   T get(int i) { return seg.get(i); }
 };
 
+/// 区間代入・区間和
 template <typename T = long long>
 struct RangeAssignSum {
   using S = detail::SumLen<T>;
   using F = detail::Assign<T>;
   LazySegTree<S, F, detail::SumLenOp<T>, detail::AssignMap<T>, detail::AssignComp<T>> seg;
   // 要素型が T の列（波括弧の初期化子リストも可）
+  /// 列 v から作る。O(n)
   explicit RangeAssignSum(const std::vector<T>& v)
       : seg(detail::with_len<T>(v), detail::SumLenOp<T>(), S{T(0), 0}, detail::AssignMap<T>(), detail::AssignComp<T>(), F{false, T(0)}) {}
   // 要素型 U が T と異なる列。葉を作るときに T へ変換する
+  /// 要素型の違う列 v から作る（T に変換して集計）。O(n)
   template <typename U, std::enable_if_t<!std::is_same_v<U, T>, int> = 0>
   explicit RangeAssignSum(const std::vector<U>& v)
       : seg(detail::with_len<T>(v), detail::SumLenOp<T>(), S{T(0), 0}, detail::AssignMap<T>(), detail::AssignComp<T>(), F{false, T(0)}) {}
+  /// 長さ n の全 0 で作る。O(n)
   explicit RangeAssignSum(int n) : RangeAssignSum(std::vector<T>(static_cast<std::size_t>(n), T(0))) {}
+  /// [l, r) を x にする。O(log n)
   void assign(int l, int r, T x) { seg.apply(l, r, F{true, x}); }
+  /// [l, r) の和を返す。O(log n)
   T sum(int l, int r) { return seg.prod(l, r).sum; }
+  /// a[i] を返す。O(log n)
   T get(int i) { return seg.get(i).sum; }
 };
 
+/// 区間 affine 変換（x → ax + b）・区間和
 template <typename T = long long>
 struct RangeAffineSum {
   using S = detail::SumLen<T>;
   using F = detail::Affine<T>;
   LazySegTree<S, F, detail::SumLenOp<T>, detail::AffineMap<T>, detail::AffineComp<T>> seg;
   // 要素型が T の列（波括弧の初期化子リストも可）
+  /// 列 v から作る。O(n)
   explicit RangeAffineSum(const std::vector<T>& v)
       : seg(detail::with_len<T>(v), detail::SumLenOp<T>(), S{T(0), 0}, detail::AffineMap<T>(), detail::AffineComp<T>(), F{T(1), T(0)}) {}
   // 要素型 U が T と異なる列。葉を作るときに T へ変換する
+  /// 要素型の違う列 v から作る（T に変換して集計）。O(n)
   template <typename U, std::enable_if_t<!std::is_same_v<U, T>, int> = 0>
   explicit RangeAffineSum(const std::vector<U>& v)
       : seg(detail::with_len<T>(v), detail::SumLenOp<T>(), S{T(0), 0}, detail::AffineMap<T>(), detail::AffineComp<T>(), F{T(1), T(0)}) {}
+  /// 長さ n の全 0 で作る。O(n)
   explicit RangeAffineSum(int n) : RangeAffineSum(std::vector<T>(static_cast<std::size_t>(n), T(0))) {}
+  /// [l, r) の各値を a x + b にする。O(log n)
   void affine(int l, int r, T a, T b) { seg.apply(l, r, F{a, b}); }
+  /// [l, r) の和を返す。O(log n)
   T sum(int l, int r) { return seg.prod(l, r).sum; }
+  /// a[i] を返す。O(log n)
   T get(int i) { return seg.get(i).sum; }
 };
 
@@ -312,6 +351,7 @@ RangeAssignSum(const std::vector<U>&) -> RangeAssignSum<default_sum_t<U>>;
 template <typename U>
 RangeAffineSum(const std::vector<U>&) -> RangeAffineSum<default_sum_t<U>>;
 
+/// 区間作用・一点取得の双対 Segment Tree（後から加えた作用が外側）
 template <typename F, typename Composition>
 struct DualSegTree {
   int n = 0, size = 1, log = 0;
@@ -319,6 +359,7 @@ struct DualSegTree {
   Composition composition;
   F id;
 
+  /// 長さ n を恒等作用 id で埋めて作る。O(n)
   DualSegTree(int n_, Composition c_, F id_) : n(n_), composition(c_), id(id_) {
     assert(0 <= n);
     while (size < n) size <<= 1, log++;
@@ -328,6 +369,7 @@ struct DualSegTree {
     for (int c : {2 * k, 2 * k + 1}) lz[static_cast<std::size_t>(c)] = composition(lz[static_cast<std::size_t>(k)], lz[static_cast<std::size_t>(c)]);
     lz[static_cast<std::size_t>(k)] = id;
   }
+  /// [l, r) に作用 f をかける。O(log n)
   void apply(int l, int r, const F& f) {
     assert(0 <= l && l <= r && r <= n);
     if (l == r) return;
@@ -343,6 +385,7 @@ struct DualSegTree {
       l >>= 1, r >>= 1;
     }
   }
+  /// 位置 p にかかった作用の合成を返す。O(log n)
   F get(int p) const {
     assert(0 <= p && p < n);
     p += size;
@@ -352,11 +395,13 @@ struct DualSegTree {
   }
 };
 
+/// 静的な区間積（op は結合的かつ冪等。min・max・gcd など）
 template <typename T, typename Op>
 struct SparseTable {
   std::vector<std::vector<T>> t;
   std::vector<int> lg;
   Op op;
+  /// 列 v から作る。O(n log n)
   SparseTable(const std::vector<T>& v, Op op_) : op(op_) {
     const std::size_t n = v.size();
     lg.assign(n + 1, 0);
@@ -368,6 +413,7 @@ struct SparseTable {
       for (std::size_t i = 0; i + len <= n; i++) t[k][i] = op(t[k - 1][i], t[k - 1][i + len / 2]);
     }
   }
+  /// [l, r)（l < r）の積を返す。O(1)
   T prod(int l, int r) const {
     assert(0 <= l && l < r && static_cast<std::size_t>(r) <= t[0].size());
     const int k = lg[static_cast<std::size_t>(r - l)];

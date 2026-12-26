@@ -2,7 +2,7 @@
 // BEGIN https://github.com/amentorimaru/library/blob/main/cpp/include/math/ntt_avx2.hpp
 
 // CONV-01 の内部処理：法 998244353 専用の AVX2 変換（ntt.hpp から include。単独では使わない）。
-// 出典：guide/fps-performance.md の試作（bench/fps/simd.hpp）を、関数ごとの target 属性と実行時判定に直したもの。
+// 試作版を、関数ごとの target 属性と実行時判定に直したもの。
 // 全体への target pragma は使わない。AVX2 非対応の CPU では呼ばれない（ntt_detail::avx2_active() が偽）。
 // AMENTORIMARU_NO_AVX2 を定義するか x86-64 以外では、この処理を含めない。
 //

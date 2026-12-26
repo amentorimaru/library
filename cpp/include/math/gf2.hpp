@@ -20,15 +20,20 @@
 
 namespace amentorimaru {
 
+/// GF(2) 上の n × m 行列（各行は 64 bit 語の列）
 struct BitMatrix {
   std::size_t n = 0, m = 0, w = 0;
   std::vector<std::vector<std::uint64_t>> a;
+  /// n × m の零行列を作る。O(nm / 64)
   BitMatrix(std::size_t n_, std::size_t m_) : n(n_), m(m_), w((m_ + 64) / 64), a(n_, std::vector<std::uint64_t>((m_ + 64) / 64, 0)) {}
+  /// (i, j) の値を返す。O(1)
   bool get(std::size_t i, std::size_t j) const { return (a[i][j >> 6] >> (j & 63)) & 1; }
+  /// (i, j) を v にする。O(1)
   void set(std::size_t i, std::size_t j, bool v) {
     if (v) a[i][j >> 6] |= std::uint64_t(1) << (j & 63);
     else a[i][j >> 6] &= ~(std::uint64_t(1) << (j & 63));
   }
+  /// (i, j) を反転する。O(1)
   void flip(std::size_t i, std::size_t j) { a[i][j >> 6] ^= std::uint64_t(1) << (j & 63); }
   // 列 [0, cols) で簡約。主成分の列を返す
   static std::vector<std::size_t> eliminate(std::vector<std::vector<std::uint64_t>>& rows, std::size_t cols) {
@@ -47,10 +52,12 @@ struct BitMatrix {
     }
     return piv;
   }
+  /// 階数を返す。O(nm ⌈m / 64⌉)
   std::size_t rank() const {
     auto b = a;
     return eliminate(b, m).size();
   }
+  /// a x = b を解き {特殊解, 核の基底} を返す（解なしは nullopt）。O(nm ⌈m / 64⌉)
   std::optional<std::pair<std::vector<int>, std::vector<std::vector<int>>>> solve(const std::vector<int>& b) const {
     assert(b.size() == n);
     auto rows = a;
@@ -74,12 +81,14 @@ struct BitMatrix {
   }
 };
 
+/// B bit 整数の xor 線形基底
 template <int B = 64>
 struct XorBasis {
   using U = std::uint64_t;
   U b[B] = {};  // b[i] は最上位ビット i の基底（無ければ 0）
   int r = 0;
   bool reduced = true;
+  /// x を加え、独立なら true。O(B)
   bool insert(U x) {
     for (int i = B - 1; i >= 0; i--) {
       if (!((x >> i) & 1)) continue;
@@ -93,6 +102,7 @@ struct XorBasis {
     }
     return false;
   }
+  /// x を部分集合の xor で作れるか。O(B)
   bool contains(U x) const {
     for (int i = B - 1; i >= 0; i--)
       if ((x >> i) & 1) {
@@ -101,17 +111,21 @@ struct XorBasis {
       }
     return true;
   }
+  /// x ^（作れる値）の最大を返す。O(B)
   U max_xor(U x = 0) const {
     for (int i = B - 1; i >= 0; i--)
       if ((x ^ b[i]) > x) x ^= b[i];
     return x;
   }
+  /// x ^（作れる値）の最小を返す。O(B)
   U min_xor(U x) const {
     for (int i = B - 1; i >= 0; i--)
       if ((x >> i) & 1) x ^= b[i];
     return x;
   }
+  /// 基底の大きさ（ランク）を返す。O(1)
   int size() const { return r; }
+  /// 作れる値の個数 2^rank を返す。O(1)
   U count() const { return r >= 64 ? 0 : U(1) << r; }  // r = 64 なら 2^64（0 で表す）
   void reduce() {
     for (int i = 0; i < B; i++) {
@@ -121,6 +135,7 @@ struct XorBasis {
     }
     reduced = true;
   }
+  /// 作れる値（0 を含む）の小さい方から k 番目（0 始まり）を返す（無ければ nullopt）。O(B)（初回 O(B²)）
   std::optional<U> kth(U k) {
     if (r < 64 && k >= (U(1) << r)) return std::nullopt;
     if (!reduced) reduce();

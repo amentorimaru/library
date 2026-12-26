@@ -17,7 +17,7 @@
 //   edges は {u, v} の組。行列木定理と mod 上の行列式で O(n³ + m)
 // - steiner_tree(g, terminals)  非負費用の無向グラフで terminals（k 個）を全てつなぐ最小費用。つなげなければ -1。
 //   O(3^k n + 2^k (n + m) log m)
-// 型の既定（guide/types.md）: PrimResult・DirectedMst の型を省略すると long long。count_spanning_trees・count_arborescences の mod を省略すると 998244353。
+// 型の既定: PrimResult・DirectedMst の型を省略すると long long。count_spanning_trees・count_arborescences の mod を省略すると 998244353。
 
 #include <algorithm>
 #include <array>
@@ -38,12 +38,14 @@
 
 namespace amentorimaru {
 
+/// Prim 法の結果（cost と親 parent）
 template <typename T = long long>
 struct PrimResult {
   T cost{};
   std::vector<int> parent;
 };
 
+/// 重み行列の最小全域木を返す（Prim 法）。O(n²)
 template <typename T>
 PrimResult<T> prim(const std::vector<std::vector<T>>& w) {
   const std::size_t n = w.size();
@@ -71,6 +73,7 @@ PrimResult<T> prim(const std::vector<std::vector<T>>& w) {
   return r;
 }
 
+/// 最小全域森を返す（Borůvka 法）。O((n + m) log n)
 template <typename T>
 SpanningForest<T> boruvka(int n, const std::vector<Edge<T>>& edges) {
   DSU d(n);
@@ -109,6 +112,7 @@ SpanningForest<T> boruvka(int n, const std::vector<Edge<T>>& edges) {
   return res;
 }
 
+/// 平面上の点の L1 距離での最小全域木 {費用, 辺} を返す。O(n log n)
 template <typename T>
 std::pair<T, std::vector<std::pair<int, int>>> manhattan_mst(const std::vector<T>& xs, const std::vector<T>& ys) {
   const std::size_t n = xs.size();
@@ -144,12 +148,14 @@ std::pair<T, std::vector<std::pair<int, int>>> manhattan_mst(const std::vector<T
   return {f.cost, es};
 }
 
+/// 有向最小全域木の結果（cost、親 parent、採用辺 parent_edge）
 template <typename T = long long>
 struct DirectedMst {
   T cost{};
   std::vector<int> parent, parent_edge;
 };
 
+/// root からの有向最小全域木を返す（届かない点があれば nullopt）。O(m log n)
 template <typename T>
 std::optional<DirectedMst<T>> directed_mst(int n, const std::vector<Edge<T>>& edges, int root) {
   assert(0 <= root && root < n);
@@ -302,6 +308,7 @@ inline long long det_mod(std::vector<std::vector<long long>> a, long long m) {
 }
 }  // namespace detail
 
+/// 無向グラフの全域木の個数 mod 素数を返す。O(n³ + m)
 inline long long count_spanning_trees(int n, const std::vector<std::pair<int, int>>& edges, long long mod = 998244353) {
   assert(n >= 1);
   const std::size_t k = static_cast<std::size_t>(n - 1);
@@ -321,6 +328,7 @@ inline long long count_spanning_trees(int n, const std::vector<std::pair<int, in
   return detail::det_mod(lap, mod);
 }
 
+/// root から各点へ向かう有向全域木の個数 mod 素数を返す。O(n³ + m)
 inline long long count_arborescences(int n, const std::vector<std::pair<int, int>>& edges, int root, long long mod = 998244353) {
   assert(0 <= root && root < n);
   // 入次数ラプラシアン L = D_in - A から root の行と列を除く
@@ -341,6 +349,7 @@ inline long long count_arborescences(int n, const std::vector<std::pair<int, int
   return detail::det_mod(lap, mod);
 }
 
+/// terminals をすべてつなぐ最小費用を返す（つなげなければ −1）。O(3^k n + 2^k (n + m) log m)
 template <typename T>
 T steiner_tree(const Graph<T>& g, const std::vector<int>& terminals) {
   const std::size_t n = static_cast<std::size_t>(g.size()), k = terminals.size();

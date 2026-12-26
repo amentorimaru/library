@@ -21,6 +21,7 @@
 
 namespace amentorimaru {
 
+/// 辺の追加・削除ができる森のパス積（Link-Cut Tree、op は結合的）
 template <typename S, typename Op>
 struct LinkCutTree {
   struct Node {
@@ -32,7 +33,9 @@ struct LinkCutTree {
   Op op;
   S e;
 
+  /// n 頂点・辺なし・値 e で作る。O(n)
   LinkCutTree(int n, Op op_, S e_) : LinkCutTree(std::vector<S>(static_cast<std::size_t>(n), e_), op_, e_) {}
+  /// 頂点値 v・辺なしで作る。O(n)
   LinkCutTree(const std::vector<S>& v, Op op_, S e_) : t(v.size()), op(op_), e(e_) {
     for (std::size_t i = 0; i < v.size(); i++) t[i].val = t[i].sum = t[i].rsum = v[i];
   }
@@ -110,12 +113,15 @@ struct LinkCutTree {
     return last;
   }
 
+  /// 頂点数を返す。O(1)
   int size() const { return static_cast<int>(t.size()); }
+  /// v を木の根にする。償却 O(log n)
   void evert(int v) {
     expose(v);
     toggle(v);
     push(v);
   }
+  /// v の木の現在の根を返す。償却 O(log n)
   int root(int v) {
     expose(v);
     int x = v;
@@ -127,12 +133,15 @@ struct LinkCutTree {
     splay(x);
     return x;
   }
+  /// 同じ木か。償却 O(log n)
   bool connected(int u, int v) { return u == v || root(u) == root(v); }
+  /// 別の木の u と v を辺で結ぶ。償却 O(log n)
   void link(int u, int v) {
     assert(!connected(u, v));
     evert(u);
     at(u).p = v;
   }
+  /// 辺 u–v を除く。償却 O(log n)
   void cut(int u, int v) {
     evert(u);
     expose(v);
@@ -142,6 +151,7 @@ struct LinkCutTree {
     at(u).p = -1;
     update(v);
   }
+  /// 現在の根から見た v の親を返す（根は −1）。償却 O(log n)
   int parent(int v) {
     expose(v);
     int x = at(v).l;
@@ -154,22 +164,26 @@ struct LinkCutTree {
     splay(x);
     return x;
   }
+  /// 現在の根での LCA を返す（非連結なら −1）。償却 O(log n)
   int lca(int u, int v) {
     if (!connected(u, v)) return -1;
     expose(u);
     return expose(v);
   }
+  /// u から v への道順の頂点値の積を返す（u が根になる）。償却 O(log n)
   S prod(int u, int v) {
     assert(connected(u, v));
     evert(u);
     expose(v);
     return at(v).sum;
   }
+  /// v の値を x にする。償却 O(log n)
   void set(int v, S x) {
     expose(v);
     at(v).val = x;
     update(v);
   }
+  /// v の値を返す。償却 O(log n)
   S get(int v) const { return t[static_cast<std::size_t>(v)].val; }
 };
 

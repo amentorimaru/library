@@ -16,7 +16,7 @@
 // - DisjointSparseTable<S, Op> t(v, op)  結合的な op（冪等・可換でなくてよい）。prod(l, r)（l < r）は O(1)、構築 O(n log n)
 // - LinearRmq<T, Cmp = std::less<T>> r(v)  argmin(l, r)（l < r）は最小（Cmp で先、同値は左）の位置。
 //   64 要素ごとの単調スタックのビット列とブロック間の Sparse Table で 構築 O(n)、質問 O(1)
-// 型の既定（guide/types.md）: RangeGcd の T を省略すると long long。
+// 型の既定: RangeGcd の T を省略すると long long。
 
 #include <algorithm>
 #include <cassert>
@@ -49,6 +49,7 @@ struct FlipComp {
 };
 }  // namespace detail
 
+/// 0/1 列の区間反転と区間内の転倒数
 struct FlipInversion {
   LazySegTree<detail::FlipNode, bool, detail::FlipOp, detail::FlipMap, detail::FlipComp> seg;
   static std::vector<detail::FlipNode> init(const std::vector<int>& a) {
@@ -56,10 +57,14 @@ struct FlipInversion {
     for (std::size_t i = 0; i < a.size(); i++) v[i] = a[i] ? detail::FlipNode{0, 1, 0, 0} : detail::FlipNode{1, 0, 0, 0};
     return v;
   }
+  /// 0/1 列 a から作る。O(n)
   explicit FlipInversion(const std::vector<int>& a)
       : seg(init(a), detail::FlipOp{}, detail::FlipNode{0, 0, 0, 0}, detail::FlipMap{}, detail::FlipComp{}, false) {}
+  /// [l, r) の 0 と 1 を入れ替える。O(log n)
   void flip(int l, int r) { seg.apply(l, r, true); }
+  /// [l, r) 内の i < j かつ a_i = 1, a_j = 0 の組数を返す。O(log n)
   long long inversions(int l, int r) { return seg.prod(l, r).inv; }
+  /// [l, r) の 1 の個数を返す。O(log n)
   long long ones(int l, int r) { return seg.prod(l, r).ones; }
 };
 
@@ -70,14 +75,19 @@ struct GcdOp {
 };
 }  // namespace detail
 
+/// 一点更新・区間 gcd
 template <typename T = long long>
 struct RangeGcd {
   SegTree<T, detail::GcdOp<T>> seg;
+  /// 列 v から作る。O(n)
   explicit RangeGcd(const std::vector<T>& v) : seg(v, detail::GcdOp<T>{}, T(0)) {}
+  /// a[i] = x にする。O(log n) 回の gcd
   void set(int i, T x) { seg.set(i, x); }
+  /// [l, r) の gcd を返す（空なら 0）。O(log n) 回の gcd
   T gcd(int l, int r) const { return seg.prod(l, r); }
 };
 
+/// 添字 [lo, hi)（long long）を必要な節点だけ作る動的 Segment Tree
 template <typename S, typename Op>
 struct DynamicSegTree {
   struct Node {
@@ -89,10 +99,12 @@ struct DynamicSegTree {
   S e;
   std::vector<Node> t;
 
+  /// 範囲 [lo, hi)、op、単位元 e で作る。O(1)
   DynamicSegTree(long long lo_, long long hi_, Op op_, S e_) : lo(lo_), hi(hi_), op(op_), e(e_) {
     assert(lo < hi);
     t.push_back(Node{e, -1, -1});
   }
+  /// a[i] = x にする。O(log(hi − lo))
   void set(long long i, S x) {
     assert(lo <= i && i < hi);
     std::vector<int> path;
@@ -121,7 +133,9 @@ struct DynamicSegTree {
       nd.val = op(a, b);
     }
   }
+  /// a[i] を返す。O(log(hi − lo))
   S get(long long i) const { return prod(i, i + 1); }
+  /// [l, r) の積を返す。O(log(hi − lo))
   S prod(long long l, long long r) const {
     assert(lo <= l && l <= r && r <= hi);
     return rec(0, lo, hi, l, r);
@@ -134,6 +148,7 @@ struct DynamicSegTree {
   }
 };
 
+/// 永続 Segment Tree（版ごとの値を残す）
 template <typename S, typename Op>
 struct PersistentSegTree {
   struct Node {
@@ -146,6 +161,7 @@ struct PersistentSegTree {
   std::vector<Node> t;
   std::vector<int> roots;
 
+  /// 列 v を版 0 として作る。O(n)
   PersistentSegTree(const std::vector<S>& v, Op op_, S e_) : n(static_cast<int>(v.size())), op(op_), e(e_) {
     assert(n >= 1);
     roots.push_back(build(v, 0, n));
@@ -160,6 +176,7 @@ struct PersistentSegTree {
     t.push_back(Node{op(t[static_cast<std::size_t>(a)].val, t[static_cast<std::size_t>(b)].val), a, b});
     return static_cast<int>(t.size()) - 1;
   }
+  /// 版の数を返す。O(1)
   int versions() const { return static_cast<int>(roots.size()); }
   int set_rec(int v, int l, int r, int i, const S& x) {
     if (r - l == 1) {
@@ -173,6 +190,7 @@ struct PersistentSegTree {
     t.push_back(Node{op(t[static_cast<std::size_t>(a)].val, t[static_cast<std::size_t>(b)].val), a, b});
     return static_cast<int>(t.size()) - 1;
   }
+  /// 版 ver の a[i] を x にした新しい版の番号を返す。O(log n)
   int set(int ver, int i, const S& x) {
     assert(0 <= i && i < n);
     roots.push_back(set_rec(roots[static_cast<std::size_t>(ver)], 0, n, i, x));
@@ -184,13 +202,16 @@ struct PersistentSegTree {
     const int m = (nl + nr) / 2;
     return op(prod_rec(t[static_cast<std::size_t>(v)].l, nl, m, l, r), prod_rec(t[static_cast<std::size_t>(v)].r, m, nr, l, r));
   }
+  /// 版 ver の [l, r) の積を返す。O(log n)
   S prod(int ver, int l, int r) const {
     assert(0 <= l && l <= r && r <= n);
     return prod_rec(roots[static_cast<std::size_t>(ver)], 0, n, l, r);
   }
+  /// 版 ver の a[i] を返す。O(log n)
   S get(int ver, int i) const { return prod(ver, i, i + 1); }
 };
 
+/// 区間 chmin・chmax・加算と区間和・最大・最小（Segment Tree Beats）
 struct SegTreeBeats {
   static constexpr long long INF = std::numeric_limits<long long>::max() / 4;
   struct Node {
@@ -200,6 +221,7 @@ struct SegTreeBeats {
   int n, sz = 1;
   std::vector<Node> t;
 
+  /// 列 v から作る。O(n)
   explicit SegTreeBeats(const std::vector<long long>& v) : n(static_cast<int>(v.size())) {
     while (sz < n) sz <<= 1;
     t.assign(2 * static_cast<std::size_t>(sz), Node{});
@@ -284,8 +306,11 @@ struct SegTreeBeats {
     update<TYPE>(2 * k + 1, m, nr, l, r, x);
     pull(k);
   }
+  /// [l, r) の各値を min(a_i, x) にする。償却 O(log² n)
   void chmin(int l, int r, long long x) { update<0>(1, 0, sz, l, r, x); }
+  /// [l, r) の各値を max(a_i, x) にする。償却 O(log² n)
   void chmax(int l, int r, long long x) { update<1>(1, 0, sz, l, r, x); }
+  /// [l, r) に x を加える。O(log² n)
   void add(int l, int r, long long x) { update<2>(1, 0, sz, l, r, x); }
   template <typename F>
   void query(int k, int nl, int nr, int l, int r, F& f) {
@@ -299,18 +324,21 @@ struct SegTreeBeats {
     query(2 * k, nl, m, l, r, f);
     query(2 * k + 1, m, nr, l, r, f);
   }
+  /// [l, r) の和を返す。O(log n)
   long long sum(int l, int r) {
     long long s = 0;
     auto f = [&](const Node& x) { s += x.sum; };
     query(1, 0, sz, l, r, f);
     return s;
   }
+  /// [l, r) の最大値を返す。O(log n)
   long long max(int l, int r) {
     long long s = -INF;
     auto f = [&](const Node& x) { s = std::max(s, x.mx); };
     query(1, 0, sz, l, r, f);
     return s;
   }
+  /// [l, r) の最小値を返す。O(log n)
   long long min(int l, int r) {
     long long s = INF;
     auto f = [&](const Node& x) { s = std::min(s, x.mn); };
@@ -319,12 +347,14 @@ struct SegTreeBeats {
   }
 };
 
+/// 静的な区間積（op は結合的なら冪等・可換でなくてよい）
 template <typename S, typename Op>
 struct DisjointSparseTable {
   std::vector<std::vector<S>> t;
   Op op;
   std::size_t n;
 
+  /// 列 v から作る。O(n log n)
   DisjointSparseTable(const std::vector<S>& v, Op op_) : op(op_), n(v.size()) {
     t.push_back(v);
     for (std::size_t k = 1; (std::size_t{1} << k) < n; k++) {
@@ -338,6 +368,7 @@ struct DisjointSparseTable {
       t.push_back(std::move(row));
     }
   }
+  /// [l, r)（l < r）の積を返す。O(1)
   S prod(int l, int r) const {
     assert(0 <= l && l < r && static_cast<std::size_t>(r) <= n);
     const std::size_t a = static_cast<std::size_t>(l), b = static_cast<std::size_t>(r - 1);
@@ -347,6 +378,7 @@ struct DisjointSparseTable {
   }
 };
 
+/// 線形構築の区間最小位置（RMQ）
 template <typename T, typename Cmp = std::less<T>>
 struct LinearRmq {
   std::vector<T> a;
@@ -358,6 +390,7 @@ struct LinearRmq {
     // 同値なら左
     return cmp(a[static_cast<std::size_t>(j)], a[static_cast<std::size_t>(i)]) ? j : i;
   }
+  /// 列 v から作る。O(n)
   explicit LinearRmq(const std::vector<T>& v, Cmp cmp_ = Cmp{}) : a(v), mask(v.size()), cmp(cmp_) {
     const std::size_t n = a.size();
     std::vector<int> st;
@@ -388,6 +421,7 @@ struct LinearRmq {
     const std::uint64_t m = mask[static_cast<std::size_t>(r)] & (~std::uint64_t{0} << (static_cast<unsigned>(l) % 64));
     return (r / 64) * 64 + __builtin_ctzll(m);
   }
+  /// [l, r)（l < r）の最小の位置（同値は左）を返す。O(1)
   int argmin(int l, int r) const {
     assert(0 <= l && l < r && static_cast<std::size_t>(r) <= a.size());
     r--;

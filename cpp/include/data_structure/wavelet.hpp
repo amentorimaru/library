@@ -19,7 +19,7 @@
 //   （例 キー [1,1]、重み [9,2]、k = 1 なら 9）。各 O(log σ)
 // - DynamicWaveletMatrix<B> wm  値は [0, 2^B) の非負整数。insert(i, x)、erase(i)、set(i, x)、access(i)、size()、
 //   kth_smallest(l, r, k)、range_freq(l, r, lo, hi)、rank(r, x)（[0, r) の x の個数）。各 O(B log n)
-// 型の既定（guide/types.md）: RangeFrequency・WaveletMatrix・WeightedWaveletMatrix<T, W> の型を省略すると long long（列から作るときは要素型を推論）。
+// 型の既定: RangeFrequency・WaveletMatrix・WeightedWaveletMatrix<T, W> の型を省略すると long long（列から作るときは要素型を推論）。
 
 #include <algorithm>
 #include <cassert>
@@ -33,13 +33,16 @@
 
 namespace amentorimaru {
 
+/// 静的な列の区間内の値の個数
 template <typename T = long long>
 struct RangeFrequency {
   std::vector<std::pair<T, int>> a;  // (値, 位置) の整列
+  /// 列 v から作る。O(n log n)
   explicit RangeFrequency(const std::vector<T>& v) {
     for (std::size_t i = 0; i < v.size(); i++) a.push_back({v[i], static_cast<int>(i)});
     std::sort(a.begin(), a.end());
   }
+  /// [l, r) 中の x の個数を返す。O(log n)
   int count(int l, int r, const T& x) const {
     if (l >= r) return 0;
     auto lo = std::lower_bound(a.begin(), a.end(), std::pair<T, int>(x, l));
@@ -48,6 +51,7 @@ struct RangeFrequency {
   }
 };
 
+/// 各区間 [l, r) の異なる値の個数を返す（オフライン）。O((n + q) log n)
 template <typename T>
 std::vector<int> distinct_count(const std::vector<T>& v, const std::vector<std::pair<int, int>>& queries) {
   const std::size_t n = v.size();
@@ -81,22 +85,30 @@ std::vector<int> distinct_count(const std::vector<T>& v, const std::vector<std::
   return ans;
 }
 
+/// rank・select つきの簡潔ビットベクトル
 struct BitVector {
   int n = 0;
   std::vector<std::uint64_t> b;
   std::vector<int> r;  // ブロック先頭までの 1 の個数
+  /// 長さ n の全 0 で作る。O(n / 64)
   explicit BitVector(int n_ = 0) : n(n_), b(static_cast<std::size_t>(n_ / 64 + 1), 0), r(static_cast<std::size_t>(n_ / 64 + 2), 0) {}
+  /// ビット i を 1 にする（build 前）。O(1)
   void set(int i) { b[static_cast<std::size_t>(i >> 6)] |= std::uint64_t(1) << (i & 63); }
+  /// rank 用の表を作る。O(n / 64)
   void build() {
     for (std::size_t i = 0; i < b.size(); i++) r[i + 1] = r[i] + __builtin_popcountll(b[i]);
   }
+  /// ビット i を返す。O(1)
   bool access(int i) const { return (b[static_cast<std::size_t>(i >> 6)] >> (i & 63)) & 1; }
+  /// [0, k) の 1 の個数を返す。O(1)
   int rank1(int k) const {
     std::size_t w = static_cast<std::size_t>(k >> 6);
     int s = k & 63;
     return r[w] + (s ? __builtin_popcountll(b[w] & ((std::uint64_t(1) << s) - 1)) : 0);
   }
+  /// [0, k) の 0 の個数を返す。O(1)
   int rank0(int k) const { return k - rank1(k); }
+  /// 1 の総数を返す。O(1)
   int ones() const { return rank1(n); }
   template <bool One>
   int select(int k) const {
@@ -109,16 +121,20 @@ struct BitVector {
     }
     return lo;
   }
+  /// k 番目（0 始まり）の 1 の位置を返す（無ければ −1）。O(log n)
   int select1(int k) const { return select<true>(k); }
+  /// k 番目（0 始まり）の 0 の位置を返す（無ければ −1）。O(log n)
   int select0(int k) const { return select<false>(k); }
 };
 
+/// 静的な列の区間 k 番目・値の範囲の個数（Wavelet Matrix）
 template <typename T = long long>
 struct WaveletMatrix {
   int n = 0, lg = 0;
   std::vector<T> vals;
   std::vector<BitVector> bv;
   std::vector<int> zeros;
+  /// 列 v から作る。O(n log n)
   explicit WaveletMatrix(const std::vector<T>& v) : n(static_cast<int>(v.size())), vals(v) {
     std::sort(vals.begin(), vals.end());
     vals.erase(std::unique(vals.begin(), vals.end()), vals.end());
@@ -139,6 +155,7 @@ struct WaveletMatrix {
     }
   }
   int id(const T& x) const { return static_cast<int>(std::lower_bound(vals.begin(), vals.end(), x) - vals.begin()); }
+  /// a[i] を返す。O(log σ)
   T access(int i) const {
     int c = 0;
     for (int h = lg - 1; h >= 0; h--) {
@@ -148,6 +165,7 @@ struct WaveletMatrix {
     }
     return vals[static_cast<std::size_t>(c)];
   }
+  /// [l, r) で小さい方から k 番目（0 始まり）を返す。O(log σ)
   T kth_smallest(int l, int r, int k) const {
     assert(0 <= k && k < r - l);
     int c = 0;
@@ -159,6 +177,7 @@ struct WaveletMatrix {
     }
     return vals[static_cast<std::size_t>(c)];
   }
+  /// [l, r) で大きい方から k 番目（0 始まり）を返す。O(log σ)
   T kth_largest(int l, int r, int k) const { return kth_smallest(l, r, r - l - 1 - k); }
   // 圧縮値が c 未満の個数
   int count_less_id(int l, int r, int c) const {
@@ -172,15 +191,18 @@ struct WaveletMatrix {
     }
     return res;
   }
+  /// [l, r) で値が [lo, hi) の個数を返す。O(log σ)
   int range_freq(int l, int r, const T& lo, const T& hi) const {
     if (l >= r || !(lo < hi)) return 0;
     return count_less_id(l, r, id(hi)) - count_less_id(l, r, id(lo));
   }
+  /// [l, r) で hi 未満の最大値を返す（無ければ nullopt）。O(log σ)
   std::optional<T> prev_value(int l, int r, const T& hi) const {
     int c = l < r ? count_less_id(l, r, id(hi)) : 0;
     if (c == 0) return std::nullopt;
     return kth_smallest(l, r, c - 1);
   }
+  /// [l, r) で lo 以上の最小値を返す（無ければ nullopt）。O(log σ)
   std::optional<T> next_value(int l, int r, const T& lo) const {
     int c = l < r ? count_less_id(l, r, id(lo)) : 0;
     if (c == r - l) return std::nullopt;
@@ -188,6 +210,7 @@ struct WaveletMatrix {
   }
 };
 
+/// 重み付き Wavelet Matrix（値の範囲の重み和・小さい方から k 個の重み和）
 template <typename T = long long, typename W = long long>
 struct WeightedWaveletMatrix {
   int n = 0, lg = 0;
@@ -196,6 +219,7 @@ struct WeightedWaveletMatrix {
   std::vector<int> zeros;
   std::vector<std::vector<W>> ps;  // 各段の並びでの重みの累積和
   // 重み列の要素型 U は W と異なってよい（読み込み時に W へ変換してから累積する）
+  /// キー列 v と重み列 w から作る。O(n log n)
   template <typename U>
   WeightedWaveletMatrix(const std::vector<T>& v, const std::vector<U>& w) : n(static_cast<int>(v.size())), vals(v) {
     assert(v.size() == w.size());
@@ -250,14 +274,17 @@ struct WeightedWaveletMatrix {
     }
     return {cnt, s};
   }
+  /// [l, r) で値が [lo, hi) の要素の重み和を返す。O(log σ)
   W sum(int l, int r, const T& lo, const T& hi) const {
     if (l >= r || !(lo < hi)) return W();
     return less_id(l, r, id(hi)).second - less_id(l, r, id(lo)).second;
   }
+  /// [l, r) で値が [lo, hi) の個数を返す。O(log σ)
   int count(int l, int r, const T& lo, const T& hi) const {
     if (l >= r || !(lo < hi)) return 0;
     return less_id(l, r, id(hi)).first - less_id(l, r, id(lo)).first;
   }
+  /// [l, r) で小さい方から k 個の重み和を返す（同値は前の位置から）。O(log σ)
   W kth_smallest_sum(int l, int r, int k) const {
     assert(0 <= k && k <= r - l);
     if (lg == 0) return k == 0 ? W() : ps[0][static_cast<std::size_t>(l + k)] - ps[0][static_cast<std::size_t>(l)];
@@ -379,18 +406,21 @@ struct DynamicBits {
 };
 }  // namespace wavelet_detail
 
+/// 挿入・削除できる Wavelet Matrix（値は [0, 2^B)）
 template <int B>
 struct DynamicWaveletMatrix {
   using U = std::uint64_t;
   std::vector<wavelet_detail::DynamicBits> bv = std::vector<wavelet_detail::DynamicBits>(static_cast<std::size_t>(B));
   std::vector<int> zeros = std::vector<int>(static_cast<std::size_t>(B), 0);
   int n = 0;
+  /// 長さを返す。O(1)
   int size() const { return n; }
   // 段 h は上位ビットから（h = B-1 が最上位）
   wavelet_detail::DynamicBits& at(int h) { return bv[static_cast<std::size_t>(h)]; }
   const wavelet_detail::DynamicBits& at(int h) const { return bv[static_cast<std::size_t>(h)]; }
   int& zero(int h) { return zeros[static_cast<std::size_t>(h)]; }
   int zero(int h) const { return zeros[static_cast<std::size_t>(h)]; }
+  /// 位置 i に x を挿入する。O(B log n)
   void insert(int i, U x) {
     assert(0 <= i && i <= n && (B == 64 || x < (U(1) << B)));
     for (int h = B - 1; h >= 0; h--) {
@@ -402,6 +432,7 @@ struct DynamicWaveletMatrix {
     }
     n++;
   }
+  /// 位置 i を削除する。O(B log n)
   void erase(int i) {
     assert(0 <= i && i < n);
     for (int h = B - 1; h >= 0; h--) {
@@ -413,6 +444,7 @@ struct DynamicWaveletMatrix {
     }
     n--;
   }
+  /// a[i] を返す。O(B log n)
   U access(int i) const {
     U x = 0;
     for (int h = B - 1; h >= 0; h--) {
@@ -422,10 +454,12 @@ struct DynamicWaveletMatrix {
     }
     return x;
   }
+  /// a[i] を x にする。O(B log n)
   void set(int i, U x) {
     erase(i);
     insert(i, x);
   }
+  /// [l, r) で小さい方から k 番目（0 始まり）を返す。O(B log n)
   U kth_smallest(int l, int r, int k) const {
     assert(0 <= k && k < r - l);
     U x = 0;
@@ -437,6 +471,7 @@ struct DynamicWaveletMatrix {
     return x;
   }
   // [l, r) で値が c 未満の個数
+  /// [l, r) で c 未満の個数を返す。O(B log n)
   int count_less(int l, int r, U c) const {
     if (B < 64 && c >= (U(1) << B)) return r - l;
     int res = 0;
@@ -447,10 +482,12 @@ struct DynamicWaveletMatrix {
     }
     return res;
   }
+  /// [l, r) で値が [lo, hi) の個数を返す。O(B log n)
   int range_freq(int l, int r, U lo, U hi) const {
     if (l >= r || lo >= hi) return 0;
     return count_less(l, r, hi) - count_less(l, r, lo);
   }
+  /// [0, r) の x の個数を返す。O(B log n)
   int rank(int r, U x) const { return range_freq(0, r, x, x + 1); }
 };
 

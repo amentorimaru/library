@@ -20,7 +20,7 @@
 //   tree_isomorphic(g1, g2) は根なし木の同型判定（重心を根にして比較）。O(n log n)
 // - cartesian_tree(a, cmp = std::less)  最小（cmp で先）を根とし、中間順が元の列になる木。
 //   同値は左が祖先。{root, parent（根は -1）, left, right（無ければ -1）}。O(n)
-// 型の既定（guide/types.md）: LcaRmq の重み型を省略すると long long。
+// 型の既定: LcaRmq の重み型を省略すると long long。
 
 #include <algorithm>
 #include <cassert>
@@ -36,6 +36,7 @@
 
 namespace amentorimaru {
 
+/// RootedTree から作る O(1) LCA（Sparse Table）
 template <typename T = long long>
 struct LcaRmq {
   struct Op {
@@ -49,7 +50,9 @@ struct LcaRmq {
     for (std::size_t i = 0; i < v.size(); i++) v[i] = {tr.depth[static_cast<std::size_t>(tr.order[i])], tr.order[i]};
     return v;
   }
+  /// RootedTree tr から作る（tr への参照を保持）。O(n log n)
   explicit LcaRmq(const RootedTree<T>& tr) : t(&tr), st(make(tr), Op{}) {}
+  /// LCA を返す。O(1)
   int lca(int u, int v) const {
     if (u == v) return u;
     int a = t->in[static_cast<std::size_t>(u)], b = t->in[static_cast<std::size_t>(v)];
@@ -58,18 +61,22 @@ struct LcaRmq {
   }
 };
 
+/// 木の部分木・パスへの差分加算をまとめて反映する
 template <typename T, typename X = long long>
 struct TreeImos {
   const RootedTree<T>* t;
   std::vector<X> sub, up, edge_up;  // sub は行きがけ順の差分、up・edge_up は頂点の差分（葉から集める）
 
+  /// RootedTree tr から作る（tr への参照を保持）。O(n)
   explicit TreeImos(const RootedTree<T>& tr)
       : t(&tr), sub(static_cast<std::size_t>(tr.n) + 1, X{}), up(static_cast<std::size_t>(tr.n), X{}),
         edge_up(static_cast<std::size_t>(tr.n), X{}) {}
+  /// v の部分木の全頂点に x を加える。O(1)
   void subtree_add(int v, X x) {
     sub[static_cast<std::size_t>(t->in[static_cast<std::size_t>(v)])] += x;
     sub[static_cast<std::size_t>(t->out[static_cast<std::size_t>(v)])] -= x;
   }
+  /// u–v パス上の全頂点に x を加える。O(log n)
   void path_add(int u, int v, X x) {
     const int w = t->lca(u, v), p = t->parent[static_cast<std::size_t>(w)];
     up[static_cast<std::size_t>(u)] += x;
@@ -77,6 +84,7 @@ struct TreeImos {
     up[static_cast<std::size_t>(w)] -= x;
     if (p >= 0) up[static_cast<std::size_t>(p)] -= x;
   }
+  /// u–v パス上の全辺に x を加える。O(log n)
   void path_edge_add(int u, int v, X x) {
     const int w = t->lca(u, v);
     edge_up[static_cast<std::size_t>(u)] += x;
@@ -84,6 +92,7 @@ struct TreeImos {
     edge_up[static_cast<std::size_t>(w)] -= x;
     edge_up[static_cast<std::size_t>(w)] -= x;
   }
+  /// 各頂点の値を返す。O(n)
   std::vector<X> vertex_values() const {
     const std::size_t n = static_cast<std::size_t>(t->n);
     std::vector<X> res(n), acc = up;
@@ -99,6 +108,7 @@ struct TreeImos {
     }
     return res;
   }
+  /// 辺番号ごとの値を返す。O(n)
   std::vector<X> edge_values() const {
     const std::size_t n = static_cast<std::size_t>(t->n);
     std::vector<X> acc = edge_up, res(n > 0 ? n - 1 : 0, X{});
@@ -111,6 +121,7 @@ struct TreeImos {
   }
 };
 
+/// 全方位木 DP で各頂点を根としたときの値を返す。O(n)
 template <typename T, typename S, typename Merge, typename PutEdge, typename PutVertex>
 std::vector<S> rerooting(const Graph<T>& g, S e, Merge merge, PutEdge put_edge, PutVertex put_vertex) {
   const int n = g.size();
@@ -153,6 +164,7 @@ std::vector<S> rerooting(const Graph<T>& g, S e, Merge merge, PutEdge put_edge, 
   return res;
 }
 
+/// 木の重心（1 個か 2 個、昇順）を返す。O(n)
 template <typename T>
 std::vector<int> centroids(const Graph<T>& g) {
   RootedTree<T> t(g, 0);
@@ -166,10 +178,13 @@ std::vector<int> centroids(const Graph<T>& g) {
   return res;
 }
 
+/// 根付き部分木の形を共有の辞書で番号付けする（同じ番号 ⇔ 同型）
 struct TreeIsomorphism {
   std::map<std::vector<int>, int> dict;
 
+  /// 辞書の大きさ（形の種類数）を返す。O(1)
   int count() const { return static_cast<int>(dict.size()); }
+  /// RootedTree t の各頂点の部分木の形番号を返す。O(n log n)
   template <typename T>
   std::vector<int> ids(const RootedTree<T>& t) {
     std::vector<int> id(static_cast<std::size_t>(t.n));
@@ -186,6 +201,7 @@ struct TreeIsomorphism {
   }
 };
 
+/// 根なし木どうしが同型か。O(n log n)
 template <typename T>
 bool tree_isomorphic(const Graph<T>& a, const Graph<T>& b) {
   if (a.size() != b.size()) return false;
@@ -199,11 +215,13 @@ bool tree_isomorphic(const Graph<T>& a, const Graph<T>& b) {
   return false;
 }
 
+/// Cartesian Tree（根 root、親 parent、左右の子 left・right）
 struct CartesianTree {
   int root = -1;
   std::vector<int> parent, left, right;
 };
 
+/// 列 a の Cartesian Tree（最小を根、同値は左が祖先）を返す。O(n)
 template <typename V, typename Cmp = std::less<V>>
 CartesianTree cartesian_tree(const std::vector<V>& a, Cmp cmp = Cmp{}) {
   const std::size_t n = a.size();

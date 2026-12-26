@@ -19,7 +19,7 @@
 //   s = next(s, d) と遷移し（-1 は棄却）、最後に accept(s) が真になるものの個数。O(桁数 × 状態数 × 基数)
 // - largest_rectangle(h)  ヒストグラム h の最大長方形の面積。O(n)
 //   largest_rectangle(H, W, ok)  ok(r, c) が真のマスだけからなる軸平行長方形の最大面積。O(HW)
-// 型の既定（guide/types.md）: digit_dp の Count を省略すると long long。
+// 型の既定: digit_dp の Count を省略すると long long。
 
 #include <algorithm>
 #include <cassert>
@@ -34,6 +34,7 @@
 
 namespace amentorimaru {
 
+/// 最長増加部分列の添字列を返す（strict = false で非減少）。O(n log n)
 template <typename T>
 std::vector<int> lis(const std::vector<T>& a, bool strict = true) {
   const std::size_t n = a.size();
@@ -54,6 +55,7 @@ std::vector<int> lis(const std::vector<T>& a, bool strict = true) {
   return res;
 }
 
+/// 最長共通部分列を返す（vector か string）。O(nm)
 template <typename C>
 C lcs(const C& a, const C& b) {
   const std::size_t n = a.size(), m = b.size();
@@ -76,6 +78,7 @@ C lcs(const C& a, const C& b) {
   return res;
 }
 
+/// 編集距離を返す。O(nm)
 template <typename C>
 int edit_distance(const C& a, const C& b) {
   const std::size_t m = b.size();
@@ -93,6 +96,7 @@ int edit_distance(const C& a, const C& b) {
   return dp[m];
 }
 
+/// 部分和として作れる 0..S の各値かを返す（a は非負）。O(nS / 64)
 template <typename T>
 std::vector<char> subset_sums(const std::vector<T>& a, int S) {
   assert(S >= 0);
@@ -114,6 +118,7 @@ std::vector<char> subset_sums(const std::vector<T>& a, int S) {
   return res;
 }
 
+/// 0-1 ナップサックの重さ cap 以下での価値の最大を返す。O(n cap)
 template <typename W, typename V>
 V knapsack_by_weight(const std::vector<W>& w, const std::vector<V>& v, W cap) {
   assert(w.size() == v.size() && cap >= 0);
@@ -127,6 +132,7 @@ V knapsack_by_weight(const std::vector<W>& w, const std::vector<V>& v, W cap) {
   return dp.back();
 }
 
+/// 価値で DP する 0-1 ナップサック（価値は非負整数）。O(n Σv)
 template <typename W, typename V>
 V knapsack_by_value(const std::vector<W>& w, const std::vector<V>& v, W cap) {
   assert(w.size() == v.size());
@@ -148,6 +154,7 @@ V knapsack_by_value(const std::vector<W>& w, const std::vector<V>& v, W cap) {
   return V(0);
 }
 
+/// 巡回セールスマン（0 から全頂点を回って戻る最小費用）を返す。O(n² 2^n)
 template <typename T>
 T tsp(const std::vector<std::vector<T>>& dist) {
   const int n = static_cast<int>(dist.size());
@@ -177,6 +184,7 @@ T tsp(const std::vector<std::vector<T>>& dist) {
   return best;
 }
 
+/// upper 以下の数字列のうち状態遷移で accept になる個数を返す（桁 DP）。O(桁数 × 状態数 × 基数)
 template <typename Count = long long, typename Next, typename Accept>
 Count digit_dp(const std::string& upper, int states, int init, Next next, Accept accept, int base = 10) {
   assert(0 <= init && init < states && 2 <= base && base <= 36);
@@ -214,6 +222,7 @@ Count digit_dp(const std::string& upper, int states, int init, Next next, Accept
   return res;
 }
 
+/// ヒストグラムの最大長方形の面積を返す。O(n)
 template <typename T>
 long long largest_rectangle(const std::vector<T>& h) {
   std::vector<std::size_t> st;
@@ -231,6 +240,7 @@ long long largest_rectangle(const std::vector<T>& h) {
   return best;
 }
 
+/// ok なマスだけからなる最大長方形の面積を返す。O(HW)
 template <typename F>
 long long largest_rectangle(int H, int W, F ok) {
   std::vector<int> h(static_cast<std::size_t>(W), 0);

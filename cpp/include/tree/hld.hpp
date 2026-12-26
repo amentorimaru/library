@@ -27,14 +27,18 @@
 
 namespace amentorimaru {
 
+/// 重軽分解（Heavy-Light Decomposition）
 struct HLD {
+  /// パスを表す位置の区間 [l, r)（reversed なら道順は位置の降順）
   struct Segment {
     int l, r;
     bool reversed;
   };
   int n = 0;
+  /// 親 parent・深さ depth・部分木の大きさ size・重い道の先頭 head・位置 in・部分木の終端 out・位置 i の頂点 order
   std::vector<int> parent, depth, size, heavy, head, in, out, order;
 
+  /// 無向辺で作った木 g を root で分解する。O(n)
   template <typename T>
   explicit HLD(const Graph<T>& g, int root = 0) : n(g.size()) {
     assert(n >= 1 && 0 <= root && root < n);
@@ -90,6 +94,7 @@ struct HLD {
     for (std::size_t v = 0; v < N; v++) out[v] = in[v] + size[v];
   }
 
+  /// LCA を返す。O(log n)
   int lca(int u, int v) const {
     while (head[static_cast<std::size_t>(u)] != head[static_cast<std::size_t>(v)]) {
       if (in[static_cast<std::size_t>(head[static_cast<std::size_t>(u)])] > in[static_cast<std::size_t>(head[static_cast<std::size_t>(v)])]) {
@@ -100,9 +105,11 @@ struct HLD {
     }
     return in[static_cast<std::size_t>(u)] < in[static_cast<std::size_t>(v)] ? u : v;
   }
+  /// u, v 間の辺数を返す。O(log n)
   int distance(int u, int v) const {
     return depth[static_cast<std::size_t>(u)] + depth[static_cast<std::size_t>(v)] - 2 * depth[static_cast<std::size_t>(lca(u, v))];
   }
+  /// v の k 個上の祖先を返す（無ければ −1）。O(log n)
   int la(int v, int k) const {
     assert(k >= 0);
     if (k > depth[static_cast<std::size_t>(v)]) return -1;
@@ -114,6 +121,7 @@ struct HLD {
       v = parent[static_cast<std::size_t>(h)];
     }
   }
+  /// u から v へ k 辺進んだ頂点を返す（無ければ −1）。O(log n)
   int jump(int u, int v, int k) const {
     const int w = lca(u, v);
     const int du = depth[static_cast<std::size_t>(u)] - depth[static_cast<std::size_t>(w)];
@@ -121,8 +129,10 @@ struct HLD {
     if (k < 0 || k > du + dv) return -1;
     return k <= du ? la(u, k) : la(v, du + dv - k);
   }
+  /// v の部分木の位置の区間 {in, out} を返す。O(1)
   std::pair<int, int> subtree(int v) const { return {in[static_cast<std::size_t>(v)], out[static_cast<std::size_t>(v)]}; }
 
+  /// u から v への道を位置の区間の列で返す（edge なら辺で、LCA を除く）。O(log n)
   std::vector<Segment> path(int u, int v, bool edge = false) const {
     std::vector<Segment> up, down;
     while (head[static_cast<std::size_t>(u)] != head[static_cast<std::size_t>(v)]) {
@@ -146,6 +156,7 @@ struct HLD {
   }
 };
 
+/// u から v への道順の積を返す（fwd・rev は位置の昇順・降順の区間積）。O(log n × 区間積)
 template <typename S, typename Op, typename Fwd, typename Rev>
 S path_fold(const HLD& h, int u, int v, S e, Op op, Fwd fwd, Rev rev, bool edge = false) {
   S acc = e;
@@ -153,10 +164,12 @@ S path_fold(const HLD& h, int u, int v, S e, Op op, Fwd fwd, Rev rev, bool edge 
   return acc;
 }
 
+/// 補助木（頂点 vertices、親の添字 parent、親との辺数 weight）
 struct VirtualTree {
   std::vector<int> vertices, parent, weight;
 };
 
+/// 頂点集合 vs の補助木（Virtual Tree）を返す。O(k log k + k log n)
 inline VirtualTree virtual_tree(const HLD& h, std::vector<int> vs) {
   auto by_in = [&](int a, int b) { return h.in[static_cast<std::size_t>(a)] < h.in[static_cast<std::size_t>(b)]; };
   std::sort(vs.begin(), vs.end(), by_in);

@@ -13,7 +13,7 @@
 //   path(u, v)  u から v への頂点列。O(n log n + パス長) の後 O(パス長)
 // diameter(g)  辺の費用が非負の木。length（直径）、path（端点 u から v への頂点列）、
 //   centers（直径上で両端までの遠い方の距離が最小の頂点すべて。辺長がすべて正なら 1 個か 2 個）。O(n)
-// 型の既定（guide/types.md）: RootedTree・Diameter の重み型を省略すると long long（Graph から作るときは Graph の型を推論）。
+// 型の既定: RootedTree・Diameter の重み型を省略すると long long（Graph から作るときは Graph の型を推論）。
 
 #include <algorithm>
 #include <cassert>
@@ -24,14 +24,19 @@
 
 namespace amentorimaru {
 
+/// 根付き木（親・深さ・部分木サイズ・Euler Tour・ダブリング LCA）
 template <typename T = long long>
 struct RootedTree {
   int n = 0, root = 0, LOG = 1;
+  /// 親 parent・親への辺 parent_edge・深さ depth・部分木の大きさ size・行きがけ順 order・部分木の区間 [in, out)
   std::vector<int> parent, parent_edge, depth, size, order, in, out;
+  /// 根からの費用和
   std::vector<T> dist;
+  /// 子の列
   std::vector<std::vector<int>> children;
   std::vector<std::vector<int>> up;  // up[k][v] は 2^k 個上（無ければ -1）
 
+  /// 無向辺で作った木 g を root で根付ける。O(n log n)
   explicit RootedTree(const Graph<T>& g, int root_ = 0) : n(g.size()), root(root_) {
     assert(n >= 1 && 0 <= root && root < n);
     const std::size_t N = static_cast<std::size_t>(n);
@@ -84,6 +89,7 @@ struct RootedTree {
     }
   }
 
+  /// v の k 個上の祖先を返す（無ければ −1）。O(log n)
   int kth_ancestor(int v, int k) const {
     assert(0 <= v && v < n && 0 <= k);
     if (k > depth[static_cast<std::size_t>(v)]) return -1;
@@ -92,6 +98,7 @@ struct RootedTree {
     return v;
   }
 
+  /// LCA を返す。O(log n)
   int lca(int u, int v) const {
     assert(0 <= u && u < n && 0 <= v && v < n);
     if (depth[static_cast<std::size_t>(u)] < depth[static_cast<std::size_t>(v)]) std::swap(u, v);
@@ -106,16 +113,19 @@ struct RootedTree {
     return parent[static_cast<std::size_t>(u)];
   }
 
+  /// u, v 間の辺数を返す。O(log n)
   int length(int u, int v) const {
     return depth[static_cast<std::size_t>(u)] + depth[static_cast<std::size_t>(v)] -
            2 * depth[static_cast<std::size_t>(lca(u, v))];
   }
 
+  /// u, v 間の費用和を返す。O(log n)
   T distance(int u, int v) const {
     return dist[static_cast<std::size_t>(u)] + dist[static_cast<std::size_t>(v)] -
            2 * dist[static_cast<std::size_t>(lca(u, v))];
   }
 
+  /// u から v へ k 辺進んだ頂点を返す（超えれば −1）。O(log n)
   int jump(int u, int v, int k) const {
     assert(0 <= k);
     int w = lca(u, v);
@@ -126,6 +136,7 @@ struct RootedTree {
     return kth_ancestor(v, du + dv - k);
   }
 
+  /// u から v への頂点列を返す。O(log n + パス長)
   std::vector<int> path(int u, int v) const {
     int w = lca(u, v);
     std::vector<int> a, b;
@@ -137,6 +148,7 @@ struct RootedTree {
   }
 };
 
+/// 木の直径の結果（長さ length、端点間の頂点列 path、中心 centers）
 template <typename T = long long>
 struct Diameter {
   T length = 0;
@@ -144,6 +156,7 @@ struct Diameter {
   std::vector<int> centers;
 };
 
+/// 非負費用の木の直径と中心を返す。O(n)
 template <typename T>
 Diameter<T> diameter(const Graph<T>& g) {
   assert(g.size() >= 1);

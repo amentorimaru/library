@@ -31,6 +31,7 @@
 
 namespace amentorimaru {
 
+/// 候補型の例（score で比較）
 struct Beam {
   double score;
   long long hash() const { return 0LL; }
@@ -40,14 +41,18 @@ struct Beam {
   friend bool operator>(const Beam& lhs, const Beam& rhs) { return rhs < lhs; }
 };
 
+/// 基本のビームサーチ（que に初期候補を入れ beam_size を決めて run を繰り返す）
 template <typename B>
 struct BeamSearch {
   struct Greater {
     bool operator()(const B& lhs, const B& rhs) const { return rhs < lhs; }
   };
+  /// 現世代の候補（最小が top）
   std::priority_queue<B, std::vector<B>, Greater> que;
+  /// ビーム幅
   int beam_size = 0;
 
+  /// 1 世代進める（子が無ければ false）。O(M (C + log W))
   bool run() {
     assert(!que.empty());
     assert(beam_size > 0);
@@ -72,11 +77,15 @@ struct BeamSearch {
   }
 };
 
+/// 世代内のハッシュ重複を除くビームサーチ
 template <typename B>
 struct HashedBeamSearch {
+  /// 現世代の候補（最良は rbegin()）
   std::multiset<B> beam_set;
+  /// ビーム幅
   int beam_size = 0;
 
+  /// 1 世代進める（子が無ければ false）。期待 O(MC + W log W)
   bool run() {
     assert(!beam_set.empty());
     assert(beam_size > 0);

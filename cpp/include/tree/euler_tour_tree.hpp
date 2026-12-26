@@ -22,6 +22,7 @@
 
 namespace amentorimaru {
 
+/// 辺の追加・削除ができる森の連結性と成分の和（Euler Tour Tree）
 template <typename T = long long>
 struct EulerTourTree {
   struct Node {
@@ -34,7 +35,9 @@ struct EulerTourTree {
   std::vector<int> free_ids;
   HashMap<std::uint64_t, int> arc;  // (u, v) → 辺 u→v の節点
 
+  /// n 頂点・辺なし・値 0 で作る。O(n)
   explicit EulerTourTree(int n_) : EulerTourTree(std::vector<T>(static_cast<std::size_t>(n_), T{})) {}
+  /// 頂点値 v・辺なしで作る。O(n)
   explicit EulerTourTree(const std::vector<T>& v) : n(static_cast<int>(v.size())), t(v.size()) {
     for (std::size_t i = 0; i < v.size(); i++) {
       t[i].pri = random::rng();
@@ -118,7 +121,9 @@ struct EulerTourTree {
   }
   std::uint64_t key(int u, int v) const { return static_cast<std::uint64_t>(u) * static_cast<std::uint64_t>(n) + static_cast<std::uint64_t>(v); }
 
+  /// 同じ木か。期待 O(log n)
   bool connected(int u, int v) { return root_of(u) == root_of(v); }
+  /// 別の木の u と v を辺で結ぶ。期待 O(log n)
   void link(int u, int v) {
     assert(!connected(u, v));
     const int ru = reroot(u), rv = reroot(v);
@@ -127,6 +132,7 @@ struct EulerTourTree {
     arc.insert(key(v, u), vu);
     merge(merge(merge(ru, uv), rv), vu);
   }
+  /// 辺 u–v を除く。期待 O(log n)
   void cut(int u, int v) {
     int* pa = arc.find(key(u, v));
     int* pb = arc.find(key(v, u));
@@ -146,14 +152,20 @@ struct EulerTourTree {
     free_ids.push_back(a);
     free_ids.push_back(b);
   }
+  /// v の木の頂点数を返す。期待 O(log n)
   int component_size(int v) { return at(root_of(v)).cnt; }
+  /// v の木の頂点値の和を返す。期待 O(log n)
   T component_sum(int v) { return at(root_of(v)).sum; }
+  /// v の値を返す。期待 O(log n)
   T get(int v) { return at(v).val; }
+  /// v の値を x にする。期待 O(log n)
   void set(int v, T x) {
     at(v).val = x;
     for (int y = v; y >= 0; y = at(y).p) update(y);
   }
+  /// v の値に x を加える。期待 O(log n)
   void add(int v, T x) { set(v, at(v).val + x); }
+  /// 辺 v–p を切ったときの v 側の和を返す。期待 O(log n)
   T subtree_sum(int v, int p) {
     cut(v, p);
     T res = component_sum(v);

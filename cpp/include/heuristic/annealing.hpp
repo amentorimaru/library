@@ -21,6 +21,7 @@
 
 namespace amentorimaru {
 
+/// 焼きなまし法（最大化、温度は線形に下げる）で最良解を返す。O(反復数 × 近傍の費用)
 template <typename F, typename S, typename R>
 R BasicAnnealing(F f, int time_limit, double start_temp, double end_temp, S calc_score, R first) {
   assert(time_limit > 0);

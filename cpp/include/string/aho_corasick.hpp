@@ -17,6 +17,7 @@
 
 namespace amentorimaru {
 
+/// 複数パターンの一括検索（Aho-Corasick）
 struct AhoCorasick {
   int sigma;
   char base;
@@ -26,6 +27,7 @@ struct AhoCorasick {
   std::vector<int> len;  // 各単語の長さ
   std::vector<int> order;  // BFS 順
 
+  /// 空でない単語の辞書から作る（文字は base から sigma 種）。O(辞書総長 × σ)
   AhoCorasick(const std::vector<std::string>& words, int sigma_ = 26, char base_ = 'a') : sigma(sigma_), base(base_) {
     add_node();
     for (std::size_t id = 0; id < words.size(); id++) {
@@ -77,13 +79,16 @@ struct AhoCorasick {
     fail.push_back(0), out_link.push_back(-1), ends.emplace_back();
     return static_cast<int>(go.size()) - 1;
   }
+  /// 状態 state から文字 ch で移る状態を返す。O(1)
   int next(int state, char ch) const {
     int c = ch - base;
     assert(0 <= c && c < sigma);
     return go[static_cast<std::size_t>(state)][static_cast<std::size_t>(c)];
   }
+  /// 状態 state で終わる単語の番号の列を返す。O(1)
   const std::vector<int>& terminal(int state) const { return ends[static_cast<std::size_t>(state)]; }
 
+  /// text 中の一致 {開始位置, 単語番号} を返す。O(|text| + 出力数)
   std::vector<std::pair<int, int>> match(const std::string& text) const {
     std::vector<std::pair<int, int>> res;
     int v = 0;
@@ -95,6 +100,7 @@ struct AhoCorasick {
     return res;
   }
 
+  /// 各単語の text 中の出現回数（重なりも数える）を返す。O(|text| + 状態数)
   std::vector<long long> count(const std::string& text) const {
     std::vector<long long> visit(go.size(), 0), res(len.size(), 0);
     int v = 0;

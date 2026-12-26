@@ -40,6 +40,7 @@ inline std::vector<int> primes_upto(int n) {
 }
 }  // namespace setfn_detail
 
+/// b[S] = Σ_{T ⊆ S} a[T] を返す。O(k 2^k)
 template <typename T>
 std::vector<T> subset_zeta(std::vector<T> a) {
   const std::size_t n = setfn_detail::check_pow2(a.size());
@@ -48,6 +49,7 @@ std::vector<T> subset_zeta(std::vector<T> a) {
       if (s & w) a[s] += a[s ^ w];
   return a;
 }
+/// subset_zeta の逆変換を返す。O(k 2^k)
 template <typename T>
 std::vector<T> subset_mobius(std::vector<T> a) {
   const std::size_t n = setfn_detail::check_pow2(a.size());
@@ -56,6 +58,7 @@ std::vector<T> subset_mobius(std::vector<T> a) {
       if (s & w) a[s] -= a[s ^ w];
   return a;
 }
+/// b[S] = Σ_{T ⊇ S} a[T] を返す。O(k 2^k)
 template <typename T>
 std::vector<T> superset_zeta(std::vector<T> a) {
   const std::size_t n = setfn_detail::check_pow2(a.size());
@@ -64,6 +67,7 @@ std::vector<T> superset_zeta(std::vector<T> a) {
       if (!(s & w)) a[s] += a[s | w];
   return a;
 }
+/// superset_zeta の逆変換を返す。O(k 2^k)
 template <typename T>
 std::vector<T> superset_mobius(std::vector<T> a) {
   const std::size_t n = setfn_detail::check_pow2(a.size());
@@ -73,6 +77,7 @@ std::vector<T> superset_mobius(std::vector<T> a) {
   return a;
 }
 
+/// c[S] = Σ_{T ∪ U = S} a[T] b[U] を返す。O(k 2^k)
 template <typename T>
 std::vector<T> or_convolution(const std::vector<T>& a, const std::vector<T>& b) {
   assert(a.size() == b.size());
@@ -80,6 +85,7 @@ std::vector<T> or_convolution(const std::vector<T>& a, const std::vector<T>& b) 
   for (std::size_t i = 0; i < x.size(); i++) x[i] *= y[i];
   return subset_mobius(x);
 }
+/// c[S] = Σ_{T ∩ U = S} a[T] b[U] を返す。O(k 2^k)
 template <typename T>
 std::vector<T> and_convolution(const std::vector<T>& a, const std::vector<T>& b) {
   assert(a.size() == b.size());
@@ -88,6 +94,7 @@ std::vector<T> and_convolution(const std::vector<T>& a, const std::vector<T>& b)
   return superset_mobius(x);
 }
 
+/// Walsh–Hadamard 変換を返す（inverse なら 2^k で割る）。O(k 2^k)
 template <typename T>
 std::vector<T> walsh_hadamard(std::vector<T> a, bool inverse) {
   const std::size_t n = setfn_detail::check_pow2(a.size());
@@ -107,6 +114,7 @@ std::vector<T> walsh_hadamard(std::vector<T> a, bool inverse) {
   }
   return a;
 }
+/// c[S] = Σ_{T ^ U = S} a[T] b[U] を返す。O(k 2^k)
 template <typename T>
 std::vector<T> xor_convolution(const std::vector<T>& a, const std::vector<T>& b) {
   assert(a.size() == b.size());
@@ -115,6 +123,7 @@ std::vector<T> xor_convolution(const std::vector<T>& a, const std::vector<T>& b)
   return walsh_hadamard(x, true);
 }
 
+/// c[S] = Σ_{T ⊆ S} a[T] b[S \ T] を返す。O(k² 2^k)
 template <typename T>
 std::vector<T> subset_convolution(const std::vector<T>& a, const std::vector<T>& b) {
   assert(a.size() == b.size());
@@ -147,6 +156,7 @@ std::vector<T> subset_convolution(const std::vector<T>& a, const std::vector<T>&
   return res;
 }
 
+/// b[n] = Σ_{d | n} a[d] を返す。O(n log log n)
 template <typename T>
 std::vector<T> divisor_zeta(std::vector<T> a) {
   const int n = static_cast<int>(a.size()) - 1;
@@ -155,6 +165,7 @@ std::vector<T> divisor_zeta(std::vector<T> a) {
     for (int i = 1; 1LL * i * p <= n; i++) a[static_cast<std::size_t>(i * p)] += a[static_cast<std::size_t>(i)];
   return a;
 }
+/// divisor_zeta の逆変換を返す。O(n log log n)
 template <typename T>
 std::vector<T> divisor_mobius(std::vector<T> a) {
   const int n = static_cast<int>(a.size()) - 1;
@@ -163,6 +174,7 @@ std::vector<T> divisor_mobius(std::vector<T> a) {
     for (int i = n / p; i >= 1; i--) a[static_cast<std::size_t>(i * p)] -= a[static_cast<std::size_t>(i)];
   return a;
 }
+/// b[d] = Σ_{d | n} a[n] を返す。O(n log log n)
 template <typename T>
 std::vector<T> multiple_zeta(std::vector<T> a) {
   const int n = static_cast<int>(a.size()) - 1;
@@ -171,6 +183,7 @@ std::vector<T> multiple_zeta(std::vector<T> a) {
     for (int i = n / p; i >= 1; i--) a[static_cast<std::size_t>(i)] += a[static_cast<std::size_t>(i * p)];
   return a;
 }
+/// multiple_zeta の逆変換を返す。O(n log log n)
 template <typename T>
 std::vector<T> multiple_mobius(std::vector<T> a) {
   const int n = static_cast<int>(a.size()) - 1;
@@ -180,6 +193,7 @@ std::vector<T> multiple_mobius(std::vector<T> a) {
   return a;
 }
 
+/// c[k] = Σ_{gcd(i, j) = k} a[i] b[j] を返す。O(n log log n)
 template <typename T>
 std::vector<T> gcd_convolution(const std::vector<T>& a, const std::vector<T>& b) {
   assert(a.size() == b.size());
@@ -187,6 +201,7 @@ std::vector<T> gcd_convolution(const std::vector<T>& a, const std::vector<T>& b)
   for (std::size_t i = 0; i < x.size(); i++) x[i] *= y[i];
   return multiple_mobius(x);
 }
+/// c[k] = Σ_{lcm(i, j) = k} a[i] b[j]（k <= n）を返す。O(n log log n)
 template <typename T>
 std::vector<T> lcm_convolution(const std::vector<T>& a, const std::vector<T>& b) {
   assert(a.size() == b.size());

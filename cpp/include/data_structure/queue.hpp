@@ -20,6 +20,7 @@
 
 namespace amentorimaru {
 
+/// 各 i について comp(a[i], a[j]) が真になる最も近い j を右（right = true）か左に探す（無ければ n か −1）。O(n)
 template <typename T, typename Comp>
 std::vector<int> nearest(const std::vector<T>& a, Comp comp, bool right) {
   const int n = static_cast<int>(a.size());
@@ -34,23 +35,28 @@ std::vector<int> nearest(const std::vector<T>& a, Comp comp, bool right) {
   return res;
 }
 
+/// 各 i の右側で最初に a[j] > a[i] となる j を返す（無ければ n）。O(n)
 template <typename T>
 std::vector<int> next_greater(const std::vector<T>& a) {
   return nearest(a, std::less<T>(), true);
 }
+/// 各 i の右側で最初に a[j] < a[i] となる j を返す（無ければ n）。O(n)
 template <typename T>
 std::vector<int> next_smaller(const std::vector<T>& a) {
   return nearest(a, std::greater<T>(), true);
 }
+/// 各 i の左側で最初に a[j] > a[i] となる j を返す（無ければ −1）。O(n)
 template <typename T>
 std::vector<int> prev_greater(const std::vector<T>& a) {
   return nearest(a, std::less<T>(), false);
 }
+/// 各 i の左側で最初に a[j] < a[i] となる j を返す（無ければ −1）。O(n)
 template <typename T>
 std::vector<int> prev_smaller(const std::vector<T>& a) {
   return nearest(a, std::greater<T>(), false);
 }
 
+/// 幅 k の全窓で better の意味の最良値を返す。O(n)
 template <typename T, typename Comp>
 std::vector<T> sliding_best(const std::vector<T>& a, int k, Comp better) {
   const int n = static_cast<int>(a.size());
@@ -66,15 +72,18 @@ std::vector<T> sliding_best(const std::vector<T>& a, int k, Comp better) {
   }
   return res;
 }
+/// 幅 k の全窓の最小値を返す（n − k + 1 個）。O(n)
 template <typename T>
 std::vector<T> sliding_min(const std::vector<T>& a, int k) {
   return sliding_best(a, k, std::less<T>());
 }
+/// 幅 k の全窓の最大値を返す（n − k + 1 個）。O(n)
 template <typename T>
 std::vector<T> sliding_max(const std::vector<T>& a, int k) {
   return sliding_best(a, k, std::greater<T>());
 }
 
+/// 全体を op で畳んだ値を取れるキュー（SWAG。op は結合的なら非可換でよい）
 template <typename T, typename Op>
 struct SWAG {
   Op op;
@@ -83,13 +92,18 @@ struct SWAG {
   std::vector<T> back_vals;
   T back_fold;
 
+  /// 結合的な op と単位元 e で空のキューを作る
   SWAG(Op op_, T e_) : op(op_), e(e_), back_fold(e_) {}
+  /// 要素数を返す。O(1)
   std::size_t size() const { return front_vals.size() + back_vals.size(); }
+  /// 空か。O(1)
   bool empty() const { return size() == 0; }
+  /// 末尾に x を追加する。O(1)
   void push(const T& x) {
     back_vals.push_back(x);
     back_fold = op(back_fold, x);
   }
+  /// 先頭を削除する。償却 O(1)
   void pop() {
     assert(!empty());
     if (front_vals.empty()) {
@@ -104,6 +118,7 @@ struct SWAG {
     front_vals.pop_back();
     front_fold.pop_back();
   }
+  /// 先頭から順に op で畳んだ値を返す（空なら e）。O(1)
   T fold() const { return front_fold.empty() ? back_fold : op(front_fold.back(), back_fold); }
 };
 

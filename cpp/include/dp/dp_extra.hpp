@@ -14,7 +14,7 @@
 //   幅 W の輪郭に連結成分ラベルを持たせる。O(HW × 状態数 × W)（W <= 10 程度）
 // - max_subarray(a)  空でない連続区間の最大和 {和, l, r}（同値なら最も左で最も短い区間）。O(n)
 // - optimal_bst(p)  キー 0..n-1 の検索頻度 p で、Σ p[i] × (深さ + 1) の最小値（n = 0 なら 0）。Knuth 最適化で O(n²)
-// 型の既定（guide/types.md）: interval_dp の T を省略すると cost の戻り値型から推論（整数は 64 bit）。count_connected_subsets の Count を省略すると long long。
+// 型の既定: interval_dp の T を省略すると cost の戻り値型から推論（整数は 64 bit）。count_connected_subsets の Count を省略すると long long。
 
 #include <algorithm>
 #include <cassert>
@@ -30,6 +30,7 @@
 
 namespace amentorimaru {
 
+/// 個数制限付きナップサックの価値の最大を返す。O(nW)
 template <typename T>
 T bounded_knapsack(const std::vector<int>& w, const std::vector<T>& v, const std::vector<long long>& c, int W) {
   assert(w.size() == v.size() && v.size() == c.size() && W >= 0);
@@ -60,6 +61,7 @@ T bounded_knapsack(const std::vector<int>& w, const std::vector<T>& v, const std
 }
 
 // T を省略すると cost の戻り値型から推論（整数は 64 bit に広げる。int を返す cost でも long long で足す）
+/// 区間 DP の表 dp[l][r] = min dp[l][m] + dp[m][r] + cost(l, m, r) を返す。O(n³)
 template <typename T0 = void, typename F>
 auto interval_dp(int n, F cost) {
   using T = std::conditional_t<std::is_void_v<T0>, default_sum_t<std::decay_t<std::invoke_result_t<F&, int, int, int>>>, T0>;
@@ -79,6 +81,7 @@ auto interval_dp(int n, F cost) {
   return dp;
 }
 
+/// 輪郭 DP の連結成分ラベルを出現順に付け直す。O(W)
 inline std::vector<char> normalize_labels(const std::vector<char>& s) {
   std::vector<char> mp(s.size() + 1, 0), res(s.size());
   char next = 1;
@@ -92,6 +95,7 @@ inline std::vector<char> normalize_labels(const std::vector<char>& s) {
   return res;
 }
 
+/// ok なマスから選ぶ空でない連結な部分集合の個数を返す（輪郭 DP）。O(HW × 状態数 × W)
 template <typename Count = long long, typename Ok>
 Count count_connected_subsets(int H, int W, Ok ok) {
   // 状態: 直近 W マス（列 j の最新のマス）のラベル
@@ -140,6 +144,7 @@ Count count_connected_subsets(int H, int W, Ok ok) {
   return done;
 }
 
+/// 空でない連続区間の最大和 {和, l, r} を返す。O(n)
 template <typename T>
 std::tuple<T, int, int> max_subarray(const std::vector<T>& a) {
   assert(!a.empty());
@@ -154,6 +159,7 @@ std::tuple<T, int, int> max_subarray(const std::vector<T>& a) {
   return {best, bl, br};
 }
 
+/// 最適二分探索木の Σ p[i] (深さ + 1) の最小値を返す。O(n²)
 template <typename T>
 T optimal_bst(const std::vector<T>& p) {
   const int n = static_cast<int>(p.size());

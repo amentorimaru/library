@@ -26,6 +26,7 @@
 
 namespace amentorimaru {
 
+/// 立っているビットの位置を昇順に f へ渡す。O(popcount)
 template <typename F>
 void for_each_bit(std::uint64_t mask, F f) {
   while (mask) {
@@ -34,6 +35,7 @@ void for_each_bit(std::uint64_t mask, F f) {
   }
 }
 
+/// mask の部分集合を降順に（最後に 0）f へ渡す。O(2^popcount)
 template <typename F>
 void for_each_submask(std::uint64_t mask, F f) {
   for (std::uint64_t s = mask;; s = (s - 1) & mask) {
@@ -42,6 +44,7 @@ void for_each_submask(std::uint64_t mask, F f) {
   }
 }
 
+/// n ビット中 k ビット立つマスクを昇順に f へ渡す。O(C(n, k))
 template <typename F>
 void for_each_k_subset(int n, int k, F f) {
   assert(0 <= k && k <= n && n <= 63);
@@ -57,6 +60,7 @@ void for_each_k_subset(int n, int k, F f) {
   }
 }
 
+/// n ビットで mask を含むマスクを昇順に f へ渡す。O(2^(n − popcount))
 template <typename F>
 void for_each_supermask(std::uint64_t mask, int n, F f) {
   assert(0 <= n && n <= 63 && mask < (std::uint64_t{1} << n));
@@ -64,6 +68,7 @@ void for_each_supermask(std::uint64_t mask, int n, F f) {
   for (std::uint64_t s = mask; s < lim; s = (s + 1) | mask) f(s);
 }
 
+/// n ビットのグレイコード列を返す。O(2^n)
 inline std::vector<std::uint64_t> gray_code(int n) {
   assert(0 <= n && n <= 30);
   std::vector<std::uint64_t> g(std::size_t{1} << n);
@@ -71,6 +76,7 @@ inline std::vector<std::uint64_t> gray_code(int n) {
   return g;
 }
 
+/// 0 <= idx[j] < sizes[j] の全タプルを辞書順に f へ渡す。O(Π sizes)
 template <typename F>
 void for_each_product(const std::vector<int>& sizes, F f) {
   for (int s : sizes)
@@ -84,6 +90,7 @@ void for_each_product(const std::vector<int>& sizes, F f) {
   }
 }
 
+/// {0..n−1} から k 個の昇順添字列を辞書順に f へ渡す。O(C(n, k) k)
 template <typename F>
 void for_each_combination(int n, int k, F f) {
   if (k < 0 || k > n) return;
@@ -99,6 +106,7 @@ void for_each_combination(int n, int k, F f) {
   }
 }
 
+/// [0, n) の非減少な長さ k の列を辞書順に f へ渡す。O(件数 × k)
 template <typename F>
 void for_each_multicombination(int n, int k, F f) {
   if (k < 0 || (n <= 0 && k > 0)) return;
@@ -113,6 +121,7 @@ void for_each_multicombination(int n, int k, F f) {
   }
 }
 
+/// n の分割（非増加列）を f へ渡す。O(件数 × n)
 template <typename F>
 void for_each_partition(int n, F f) {
   assert(n >= 0);
@@ -132,6 +141,7 @@ void for_each_partition(int n, F f) {
   rec(rec, n, n);
 }
 
+/// {0..n−1} の集合分割を組番号の列で f へ渡す。O(Bell 数 × n)
 template <typename F>
 void for_each_set_partition(int n, F f) {
   assert(n >= 0);
@@ -149,6 +159,7 @@ void for_each_set_partition(int n, F f) {
   rec(rec, 0, 0);
 }
 
+/// 偶数 n 人のペア分けを f へ渡す。O((n−1)!! × n)
 template <typename F>
 void for_each_perfect_matching(int n, F f) {
   assert(n >= 0 && n % 2 == 0 && n <= 62);
@@ -184,6 +195,7 @@ struct SmallFenwick {
 };
 }  // namespace detail
 
+/// 順列の辞書順の番号を返す（n <= 20）。O(n log n)
 inline std::uint64_t permutation_rank(const std::vector<int>& p) {
   const int n = static_cast<int>(p.size());
   assert(n <= 20);
@@ -199,6 +211,7 @@ inline std::uint64_t permutation_rank(const std::vector<int>& p) {
   return r;
 }
 
+/// 番号 r の長さ n の順列を返す。O(n log n)
 inline std::vector<int> permutation_unrank(int n, std::uint64_t r) {
   assert(0 <= n && n <= 20);
   std::vector<std::uint64_t> fact(static_cast<std::size_t>(n) + 1, 1);

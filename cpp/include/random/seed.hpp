@@ -10,6 +10,7 @@
 namespace amentorimaru {
 namespace internal {
 
+/// 時計などから作った seed を返す
 inline unsigned long long non_deterministic_seed() {
   unsigned long long m = std::chrono::duration_cast<std::chrono::nanoseconds>(
                              std::chrono::system_clock::now().time_since_epoch())
@@ -19,8 +20,10 @@ inline unsigned long long non_deterministic_seed() {
   return m ? m : 88172645463325252uLL;  // xorshift の状態 0 を避ける
 }
 
+/// 固定の seed を返す
 inline unsigned long long deterministic_seed() { return 88172645463325252uLL; }
 
+/// LOCAL_TEST なら固定、それ以外は時計由来の seed を返す（RANDOMIZED_SEED で常に時計由来）
 inline unsigned long long seed() {
 #if defined(LOCAL_TEST) && !defined(RANDOMIZED_SEED)
   return deterministic_seed();

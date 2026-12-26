@@ -330,7 +330,7 @@ int main() {
       for (int i = 0; i < kk; i++) s2 += p2, p2 *= rr;
       assert(A::geometric_sum<long long>(ra, rr, static_cast<std::uint64_t>(kk)) == s2);
     }
-    // GAME-07：整数 4 引数は必ず第 4 引数を法とする（NEXT.md 第2回 2）
+    // GAME-07：整数 4 引数は必ず第 4 引数を法とする
     assert(A::geometric_sum(1, 2, 3, 5) == 2);
     assert(A::geometric_sum(1, 2, 3, 1) == 0);
     assert(A::geometric_sum(1U, 2U, 3, 5U) == 2);

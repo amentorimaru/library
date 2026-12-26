@@ -36,19 +36,23 @@
 namespace amentorimaru {
 namespace testing {
 
+/// 乱数器の型（std::mt19937_64）
 using Rng = std::mt19937_64;
 
+/// [lo, hi] の整数を返す。O(1)
 inline int uniform_int(Rng& rng, int lo, int hi) {  // [lo, hi]
   assert(lo <= hi);
   return std::uniform_int_distribution<int>(lo, hi)(rng);
 }
 
+/// seed で初期化した乱数器で gen を呼んだ入力を返す（失敗 seed の再現）
 template <typename Gen>
 auto gen_with_seed(Gen gen, std::uint64_t seed) {
   Rng rng(seed);
   return gen(rng);
 }
 
+/// naive と fast の結果が違う最初の {seed, 入力} を返す（無ければ nullopt）。O(trials × 1 回の比較)
 template <typename Gen, typename Naive, typename Fast>
 auto find_counterexample(Gen gen, Naive naive, Fast fast, int trials, std::uint64_t first_seed = 0)
     -> std::optional<std::pair<std::uint64_t, decltype(gen(std::declval<Rng&>()))>> {
@@ -60,6 +64,7 @@ auto find_counterexample(Gen gen, Naive naive, Fast fast, int trials, std::uint6
   return std::nullopt;
 }
 
+/// fails が真のまま要素を削って最小に近い失敗例を返す
 template <typename T, typename Fails>
 std::vector<T> shrink(std::vector<T> input, Fails fails) {
   std::size_t chunk = input.size() / 2;
@@ -80,6 +85,7 @@ std::vector<T> shrink(std::vector<T> input, Fails fails) {
   return input;
 }
 
+/// n 頂点のランダムな木の辺を返す。O(n)
 inline std::vector<std::pair<int, int>> random_tree(int n, Rng& rng) {
   assert(n >= 1);
   std::vector<int> label(static_cast<std::size_t>(n));
@@ -94,6 +100,7 @@ inline std::vector<std::pair<int, int>> random_tree(int n, Rng& rng) {
   return edges;
 }
 
+/// n 頂点 m 辺の連結な単純無向グラフの辺を返す。O(n²)
 inline std::vector<std::pair<int, int>> random_connected_graph(int n, long long m, Rng& rng) {
   assert(n >= 1 && n - 1 <= m && m <= 1LL * n * (n - 1) / 2);
   auto edges = random_tree(n, rng);
@@ -109,6 +116,7 @@ inline std::vector<std::pair<int, int>> random_connected_graph(int n, long long 
   return edges;
 }
 
+/// n 頂点 m 辺のランダム DAG の辺を返す。O(n²)
 inline std::vector<std::pair<int, int>> random_dag(int n, long long m, Rng& rng) {
   assert(n >= 0 && 0 <= m && m <= 1LL * n * (n - 1) / 2);
   std::vector<int> order(static_cast<std::size_t>(n));
@@ -122,6 +130,7 @@ inline std::vector<std::pair<int, int>> random_dag(int n, long long m, Rng& rng)
   return cand;
 }
 
+/// alphabet の文字からなる長さ n の文字列を返す。O(n)
 inline std::string random_string(int n, const std::string& alphabet, Rng& rng) {
   assert(n >= 0 && !alphabet.empty());
   std::string s(static_cast<std::size_t>(n), ' ');
@@ -129,12 +138,14 @@ inline std::string random_string(int n, const std::string& alphabet, Rng& rng) {
   return s;
 }
 
+/// 絶対誤差か相対誤差の範囲で等しいか。O(1)
 inline bool approx_equal(double a, double b, double abs_eps, double rel_eps) {
   if (std::isnan(a) || std::isnan(b)) return false;
   if (a == b) return true;  // 同符号の無限大
   return std::abs(a - b) <= std::max(abs_eps, rel_eps * std::max(std::abs(a), std::abs(b)));
 }
 
+/// f を t 回測った時間の中央値（ミリ秒）を返す
 template <typename F>
 double benchmark_ms(F f, int t = 7) {
   assert(t >= 1);

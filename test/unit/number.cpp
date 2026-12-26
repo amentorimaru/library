@@ -302,7 +302,7 @@ int main() {
     for (ll x : fixed) fm.push_back(mint(x));
     assert(A::burnside(fm) == mint(6));
   }
-  {  // MOD-14：小さい法と巨大な指数（NEXT.md 第2回 6）。指数に比例するメモリは確保しない
+  {  // MOD-14：小さい法と巨大な指数。指数に比例するメモリは確保しない
     using m5 = A::StaticModInt<5>;
     assert(A::power_sum<m5>(6, INT_MAX).val() == 1);
     auto direct = [](long long N, long long k, unsigned p) {

@@ -374,7 +374,7 @@ int main() {
       assert(static_cast<int>(fs.size()) == 2 * static_cast<int>(vs.size()) - 4);
     }
   }
-  // GEO-01・03・10・13：実数点の整列は厳密弱順序（NEXT.md 第2回 3）
+  // GEO-01・03・10・13：実数点の整列は厳密弱順序
   {
     std::vector<D> base{{0, 2}, {0.75e-9, 1}, {1.5e-9, 0}};
     // 比較の循環がない：ちょうど 1 つの順序だけが成り立ち、推移的

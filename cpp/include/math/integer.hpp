@@ -41,6 +41,7 @@
 
 namespace amentorimaru {
 
+/// ⌊a / b⌋ を返す（b != 0）。O(1)
 template <typename T>
 constexpr T floor_div(T a, T b) {
   static_assert(std::is_integral<T>::value);
@@ -55,6 +56,7 @@ constexpr T floor_div(T a, T b) {
   }
 }
 
+/// ⌈a / b⌉ を返す（b != 0）。O(1)
 template <typename T>
 constexpr T ceil_div(T a, T b) {
   static_assert(std::is_integral<T>::value);
@@ -69,6 +71,7 @@ constexpr T ceil_div(T a, T b) {
   }
 }
 
+/// a mod m を [0, m) で返す（m > 0）。O(1)
 template <typename T>
 constexpr T safe_mod(T a, T m) {
   static_assert(std::is_integral<T>::value);
@@ -82,12 +85,15 @@ constexpr T safe_mod(T a, T m) {
 
 using u64 = unsigned long long;
 
+/// min(a + b, cap) を返す（a, b は非負）。O(1)
 inline u64 sat_add(u64 a, u64 b, u64 cap) { return a >= cap || b >= cap - a ? cap : a + b; }
+/// min(a × b, cap) を返す（a, b は非負）。O(1)
 inline u64 sat_mul(u64 a, u64 b, u64 cap) {
   if (a == 0 || b == 0) return std::min<u64>(0, cap);
   return a > cap / b ? cap : std::min(a * b, cap);
 }
 
+/// r^k <= x の最大の r を返す。O(log x)
 inline u64 iroot(u64 x, int k) {
   assert(k >= 1);
   if (k == 1 || x <= 1) return x;
@@ -108,8 +114,10 @@ inline u64 iroot(u64 x, int k) {
   }
   return lo;
 }
+/// r² <= x の最大の r を返す。O(log x)
 inline u64 isqrt(u64 x) { return iroot(x, 2); }
 
+/// min(a^k, cap) を返す。O(log k)
 inline u64 pow_capped(u64 a, u64 k, u64 cap) {
   u64 r = std::min<u64>(1, cap);
   while (k) {
@@ -120,6 +128,7 @@ inline u64 pow_capped(u64 a, u64 k, u64 cap) {
   return r;
 }
 
+/// ax + by = g = gcd(a, b) となる {g, x, y} を返す。O(log min(a, b))
 inline std::tuple<long long, long long, long long> ext_gcd(long long a, long long b) {
   // a x + b y = g。a, b >= 0
   assert(a >= 0 && b >= 0);
@@ -133,9 +142,11 @@ inline std::tuple<long long, long long, long long> ext_gcd(long long a, long lon
   return {a, x0, y0};
 }
 
+/// ax + by = c の一般解 x = x0 + t dx、y = y0 − t dy
 struct Diophantine {
   long long x0, y0, dx, dy;  // x = x0 + t dx、y = y0 - t dy
 };
+/// ax + by = c（a, b > 0）の一般解を返す（無ければ nullopt）。O(log min(a, b))
 inline std::optional<Diophantine> linear_diophantine(long long a, long long b, long long c) {
   assert(a > 0 && b > 0);
   auto [g, x, y] = ext_gcd(a, b);
@@ -149,6 +160,7 @@ inline std::optional<Diophantine> linear_diophantine(long long a, long long b, l
   return Diophantine{x0, y0, dx, dy};
 }
 
+/// x ≡ r[i] (mod m[i]) をまとめた {x, lcm} を返す（矛盾なら nullopt）。O(n log)
 inline std::optional<std::pair<long long, long long>> crt(const std::vector<long long>& r, const std::vector<long long>& m) {
   assert(r.size() == m.size());
   long long x = 0, M = 1;
@@ -169,6 +181,7 @@ inline std::optional<std::pair<long long, long long>> crt(const std::vector<long
   return std::make_pair(x, M);
 }
 
+/// Σ_{i=0}^{n−1} ⌊(ai + b) / m⌋ を返す。O(log m)
 inline long long floor_sum(long long n, long long m, long long a, long long b) {
   assert(n >= 0 && m >= 1);
   // a, b を [0, m) に寄せる（ACL と同じ）
@@ -196,9 +209,11 @@ inline long long floor_sum(long long n, long long m, long long a, long long b) {
   return static_cast<long long>(ans);
 }
 
+/// ⌊n / i⌋ = q となる i の区間 [l, r]
 struct QuotientRange {
   long long l, r, q;
 };
+/// ⌊n / i⌋ が一定の区間を i の昇順に返す。O(√n)
 inline std::vector<QuotientRange> quotient_ranges(long long n) {
   assert(n >= 1);
   std::vector<QuotientRange> res;
@@ -210,6 +225,7 @@ inline std::vector<QuotientRange> quotient_ranges(long long n) {
   return res;
 }
 
+/// 非負の x を base 進の桁列（上位から）にする。O(桁数)
 inline std::vector<int> to_base(u64 x, int base) {
   assert(base >= 2);
   std::vector<int> d;
@@ -218,6 +234,7 @@ inline std::vector<int> to_base(u64 x, int base) {
   std::reverse(d.begin(), d.end());
   return d;
 }
+/// base 進の桁列を整数に戻す。O(桁数)
 inline u64 from_base(const std::vector<int>& d, int base) {
   assert(base >= 2);
   u64 x = 0;
@@ -229,12 +246,15 @@ inline u64 from_base(const std::vector<int>& d, int base) {
 }
 
 // INT-13 の本体は math/fraction.hpp（Fraction<T>）。従来の名前を残す
+/// Fraction<long long> の別名
 using Rational = Fraction<long long>;
 
 namespace stern_brocot {
+/// Stern-Brocot 木の道（{'L' か 'R', 回数} の列）
 using Path = std::vector<std::pair<char, long long>>;
 
 // 根 1/1 から p/q への道。L は左（小さい側）、R は右
+/// 根 1/1 から既約な p/q への道を返す。O(log max(p, q))
 inline Path encode(long long p, long long q) {
   assert(p > 0 && q > 0 && std::get<0>(ext_gcd(p, q)) == 1);
   Path path;
@@ -257,6 +277,7 @@ inline Path encode(long long p, long long q) {
 }
 
 // 道を辿った分数。左境界 a/b、右境界 c/d の中間を取る
+/// 道から分数 {p, q} を返す。O(道の長さ)
 inline std::pair<long long, long long> decode(const Path& path) {
   long long a = 0, b = 1, c = 1, d = 0;  // (a/b, c/d)
   for (auto [ch, k] : path) {
@@ -270,6 +291,7 @@ inline std::pair<long long, long long> decode(const Path& path) {
   return {a + c, b + d};
 }
 
+/// p/q の深さ k の祖先を返す（無ければ nullopt）。O(log max(p, q))
 inline std::optional<std::pair<long long, long long>> ancestor(long long k, long long p, long long q) {
   Path path = encode(p, q), cut;
   for (auto [ch, cnt] : path) {
@@ -282,6 +304,7 @@ inline std::optional<std::pair<long long, long long>> ancestor(long long k, long
   return decode(cut);
 }
 
+/// a/b と c/d の最小共通祖先を返す。O(log max)
 inline std::pair<long long, long long> lca(long long a, long long b, long long c, long long d) {
   Path x = encode(a, b), y = encode(c, d), common;
   for (std::size_t i = 0; i < std::min(x.size(), y.size()); i++) {
@@ -293,6 +316,7 @@ inline std::pair<long long, long long> lca(long long a, long long b, long long c
   return decode(common);
 }
 
+/// p/q の部分木の分数の開区間 (a/b, c/d) を返す（1/0 は無限大）。O(log max(p, q))
 inline std::tuple<long long, long long, long long, long long> range(long long p, long long q) {
   long long a = 0, b = 1, c = 1, d = 0;
   for (auto [ch, k] : encode(p, q)) {

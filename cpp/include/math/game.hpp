@@ -22,7 +22,7 @@
 //   compose_all(fs) は fs[0] を最初に適用する合成（約分はしない）。O(n)
 // - continued_fraction(p, q)  p / q（p >= 0、q >= 1）の連分数係数 [a0; a1, …]。O(log min(p, q))
 //   convergents(cf)  近似分数 p_k / q_k の列（{p_k, q_k}）
-// 型の既定（guide/types.md）: LinearFractional<T> の T を省略すると long long。LinearFractional f{1, 2, 3, 4} は
+// 型の既定: LinearFractional<T> の T を省略すると long long。LinearFractional f{1, 2, 3, 4} は
 // C++17・C++20 とも LinearFractional<long long>（型は std::common_type で決めた共通型に default_sum_t をかける（整数だけなら long long、double を含めば double、float だけなら float、long double を含めば long double））。fibonacci(k) の法を省略すると 998244353。
 
 #include <cassert>
@@ -36,6 +36,7 @@
 
 namespace amentorimaru {
 
+/// 有限 DAG の各状態の Grundy 数を返す（moves[v] は v から動ける状態）。O(n + m)
 inline std::vector<int> grundy(const std::vector<std::vector<int>>& moves) {
   const std::size_t n = moves.size();
   std::vector<int> g(n, -1), mark(n + 1, -1);
@@ -74,6 +75,7 @@ inline std::vector<int> grundy(const std::vector<std::vector<int>>& moves) {
   return g;
 }
 
+/// 動けなければ負けのゲーム（閉路可）の各状態の勝ち 1・負け −1・引き分け 0 を返す。O(n + m)
 inline std::vector<int> solve_game(const std::vector<std::vector<int>>& moves) {
   const std::size_t n = moves.size();
   std::vector<std::vector<int>> rev(n);
@@ -100,6 +102,7 @@ inline std::vector<int> solve_game(const std::vector<std::vector<int>>& moves) {
   return res;
 }
 
+/// 通常 Nim で先手が勝つか。O(n)
 template <typename T>
 bool nim_first_wins(const std::vector<T>& piles) {
   T x = T();
@@ -107,6 +110,7 @@ bool nim_first_wins(const std::vector<T>& piles) {
   return x != T();
 }
 
+/// Misère Nim（最後に取ると負け）で先手が勝つか。O(n)
 template <typename T>
 bool misere_nim_first_wins(const std::vector<T>& piles) {
   bool big = false;
@@ -121,6 +125,7 @@ bool misere_nim_first_wins(const std::vector<T>& piles) {
   return x != T();
 }
 
+/// 不偏ゲームの直和の Grundy 数（xor）を返す。O(n)
 template <typename T>
 T grundy_sum(const std::vector<T>& gs) {
   T x = T();
@@ -128,6 +133,7 @@ T grundy_sum(const std::vector<T>& gs) {
   return x;
 }
 
+/// {F(k) mod m, F(k+1) mod m} を返す。O(log k)
 inline std::pair<std::uint64_t, std::uint64_t> fibonacci(std::uint64_t k, std::uint64_t m = 998244353) {
   assert(m >= 1);
   using U128 = unsigned __int128;
@@ -147,6 +153,7 @@ inline std::pair<std::uint64_t, std::uint64_t> fibonacci(std::uint64_t k, std::u
 }
 
 // 任意の環での等比数列和。one は環の乗法単位元（行列のように T(1) が無い型で渡す）
+/// a + ar + … + ar^(k−1) を単位元 one を指定して返す（行列など）。O(log k) 回の乗算
 template <typename T>
 T geometric_sum_with_one(T a, T r, std::uint64_t k, T one) {
   // S(n) = 1 + r + … + r^(n-1)、P(n) = r^n を上位ビットから倍加
@@ -166,6 +173,7 @@ T geometric_sum_with_one(T a, T r, std::uint64_t k, T one) {
 }
 
 // 環用の 3 引数版（T は乗法・加法と T(1) を持つ）。整数で使うと剰余は取らない
+/// a + ar + … + ar^(k−1) を返す（modint など T(1) を持つ型）。O(log k) 回の乗算
 template <typename T>
 T geometric_sum(T a, T r, std::uint64_t k) {
   return geometric_sum_with_one(a, r, k, T(1));
@@ -173,6 +181,7 @@ T geometric_sum(T a, T r, std::uint64_t k) {
 
 // 整数 4 引数版：第 4 引数は常に法 m（1 <= m < 2^64）。a, r は負でもよく、mod m に直してから計算する。
 // 引数の整数型は混在してよい（int、unsigned、long long、uint64_t など）。結果は 0..m-1
+/// 整数で a + ar + … + ar^(k−1) mod m を返す（第 4 引数は法、負の a, r 可）。O(log k)
 template <typename A, typename R, typename K, typename M,
           std::enable_if_t<std::is_integral_v<A> && std::is_integral_v<R> && std::is_integral_v<K> && std::is_integral_v<M>, int> = 0>
 std::uint64_t geometric_sum(A a_, R r_, K k_, M m_) {
@@ -206,10 +215,13 @@ std::uint64_t geometric_sum(A a_, R r_, K k_, M m_) {
   return mul(a, s);
 }
 
+/// 一次分数変換 x ↦ (ax + b) / (cx + d)
 template <typename T = long long>
 struct LinearFractional {
+  /// 係数
   T a, b, c, d;
   // f(g(x))
+  /// g の後に自分を適用する変換 f(g(x)) を返す。O(1)
   LinearFractional compose(const LinearFractional& g) const {
     return {a * g.a + b * g.c, a * g.b + b * g.d, c * g.a + d * g.c, c * g.b + d * g.d};
   }
@@ -220,6 +232,7 @@ LinearFractional(U, U, U, U) -> LinearFractional<default_coord_t<U>>;
 template <typename A, typename B, typename C, typename D>
 LinearFractional(A, B, C, D) -> LinearFractional<default_coord_t<A, B, C, D>>;
 
+/// fs[0] を最初に適用する合成を返す。O(n)
 template <typename T>
 LinearFractional<T> compose_all(const std::vector<LinearFractional<T>>& fs) {
   LinearFractional<T> h{T(1), T(0), T(0), T(1)};
@@ -227,6 +240,7 @@ LinearFractional<T> compose_all(const std::vector<LinearFractional<T>>& fs) {
   return h;
 }
 
+/// p / q の連分数展開 [a0; a1, …] を返す。O(log min(p, q))
 inline std::vector<long long> continued_fraction(long long p, long long q) {
   assert(p >= 0 && q >= 1);
   std::vector<long long> cf;
@@ -238,6 +252,7 @@ inline std::vector<long long> continued_fraction(long long p, long long q) {
   return cf;
 }
 
+/// 連分数から近似分数 {p_k, q_k} の列を返す。O(長さ)
 inline std::vector<std::pair<long long, long long>> convergents(const std::vector<long long>& cf) {
   std::vector<std::pair<long long, long long>> res;
   long long p0 = 1, q0 = 0, p1 = 0, q1 = 1;  // p_{-1}/q_{-1} = 1/0, p_{-2}/q_{-2} = 0/1

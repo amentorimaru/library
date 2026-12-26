@@ -181,6 +181,7 @@ struct OpenHashTable {
 
 }  // namespace detail
 
+/// 整数キーのハッシュ集合（オープンアドレス法）
 template <typename K = long long>
 struct HashSet {
  private:
@@ -192,19 +193,29 @@ struct HashSet {
   using iterator = const_iterator;
 
   HashSet() = default;
+  /// n 個分の容量を確保して作る。O(n)
   explicit HashSet(std::size_t n) { reserve(n); }
+  /// n 個分の容量を確保する。O(容量)
   void reserve(std::size_t n) { t.reserve(n); }
+  /// 要素数を返す。O(1)
   std::size_t size() const { return t.count; }
+  /// 空か。O(1)
   bool empty() const { return t.count == 0; }
+  /// k を含むか。期待 O(1)
   bool contains(K k) const { return t.find_slot(k) != nullptr; }
+  /// k を含めば 1、なければ 0 を返す。期待 O(1)
   std::size_t count(K k) const { return contains(k) ? 1 : 0; }
+  /// k を追加し、新規なら true。期待償却 O(1)
   bool insert(K k) {
     auto [i, fresh] = t.emplace_key(k);
     if (fresh) t.slots[i] = k;
     return fresh;
   }
+  /// k を削除し、あれば true。期待 O(1)
   bool erase(K k) { return t.erase(k); }
+  /// 全削除する。O(容量)
   void clear() { t.clear(); }
+  /// 範囲 for 用（順序は不定）
   const_iterator begin() const {
     const_iterator it{&t, 0};
     it.skip();
@@ -213,6 +224,7 @@ struct HashSet {
   const_iterator end() const { return const_iterator{&t, t.used.size()}; }
 };
 
+/// 整数キーのハッシュマップ（オープンアドレス法）
 template <typename K = long long, typename V = long long>
 struct HashMap {
  private:
@@ -225,29 +237,41 @@ struct HashMap {
   using const_iterator = typename Table::template Iter<const Slot&, const Table>;
 
   HashMap() = default;
+  /// n 個分の容量を確保して作る。O(n)
   explicit HashMap(std::size_t n) { reserve(n); }
+  /// n 個分の容量を確保する。O(容量)
   void reserve(std::size_t n) { t.reserve(n); }
+  /// 要素数を返す。O(1)
   std::size_t size() const { return t.count; }
+  /// 空か。O(1)
   bool empty() const { return t.count == 0; }
+  /// k を含むか。期待 O(1)
   bool contains(K k) const { return t.find_slot(k) != nullptr; }
+  /// k を含めば 1、なければ 0 を返す。期待 O(1)
   std::size_t count(K k) const { return contains(k) ? 1 : 0; }
+  /// k の値へのポインタを返す（無ければ nullptr、挿入しない）。期待 O(1)
   V* find(K k) { return const_cast<V*>(std::as_const(*this).find(k)); }
   const V* find(K k) const {
     const Slot* s = t.find_slot(k);
     return s ? &s->second : nullptr;
   }
+  /// k の値の参照を返す（無ければ V{} で挿入）。期待償却 O(1)
   V& operator[](K k) {
     auto [i, fresh] = t.emplace_key(k);
     if (fresh) t.slots[i] = Slot(k, V());
     return t.slots[i].second;
   }
+  /// k が無ければ (k, v) を挿入して true、あれば何もせず false。期待償却 O(1)
   bool insert(K k, V v) {
     auto [i, fresh] = t.emplace_key(k);
     if (fresh) t.slots[i] = Slot(k, std::move(v));
     return fresh;
   }
+  /// k を削除し、あれば true。期待 O(1)
   bool erase(K k) { return t.erase(k); }
+  /// 全削除する。O(容量)
   void clear() { t.clear(); }
+  /// 範囲 for 用（pair<K, V>&、順序は不定）
   iterator begin() {
     iterator it{&t, 0};
     it.skip();

@@ -35,8 +35,10 @@
 
 namespace amentorimaru {
 
+/// マスの座標（行 r, 列 c）。方向は DIR4（右・下・左・上）と DIR8（右から時計回り）
 struct Point {
   int r = 0, c = 0;
+  /// 座標の和・差・比較 + − += == != <。O(1)
   friend Point operator+(Point a, Point b) { return {a.r + b.r, a.c + b.c}; }
   friend Point operator-(Point a, Point b) { return {a.r - b.r, a.c - b.c}; }
   Point& operator+=(Point b) { return *this = *this + b; }
@@ -48,6 +50,7 @@ struct Point {
 inline constexpr std::array<Point, 4> DIR4 = {{{0, 1}, {1, 0}, {0, -1}, {-1, 0}}};
 inline constexpr std::array<Point, 8> DIR8 = {{{0, 1}, {1, 1}, {1, 0}, {1, -1}, {0, -1}, {-1, -1}, {-1, 0}, {-1, 1}}};
 
+/// 方向文字 'R' / 'D' / 'L' / 'U' の DIR4 の添字を返す。O(1)
 inline int dir_index(char ch) {
   switch (ch) {
     case 'R': return 0;
@@ -59,8 +62,10 @@ inline int dir_index(char ch) {
   return -1;
 }
 
+/// p が h × w の盤内か。O(1)
 inline bool in_grid(Point p, int h, int w) { return 0 <= p.r && p.r < h && 0 <= p.c && p.c < w; }
 
+/// 盤内の近傍（4 か 8）ごとに f(Point) を呼ぶ。O(1)
 template <typename F>
 void for_each_neighbor(Point p, int h, int w, F f, bool eight = false) {
   if (eight) {
@@ -72,12 +77,14 @@ void for_each_neighbor(Point p, int h, int w, F f, bool eight = false) {
   }
 }
 
+/// 盤内の近傍を返す。O(1)
 inline std::vector<Point> neighbors(Point p, int h, int w, bool eight = false) {
   std::vector<Point> res;
   for_each_neighbor(p, h, w, [&](Point q) { res.push_back(q); }, eight);
   return res;
 }
 
+/// 外周を wall で埋めた (h+2) × (w+2) の盤面を返す。O(HW)
 inline std::vector<std::string> add_border(const std::vector<std::string>& g, char wall) {
   const std::size_t w = g.empty() ? 0 : g[0].size();
   std::vector<std::string> res(g.size() + 2, std::string(w + 2, wall));
@@ -88,6 +95,7 @@ inline std::vector<std::string> add_border(const std::vector<std::string>& g, ch
   return res;
 }
 
+/// 外周を wall で埋めた (h+2) × (w+2) の盤面を返す。O(HW)
 template <typename T>
 std::vector<std::vector<T>> add_border(const std::vector<std::vector<T>>& g, const T& wall) {
   const std::size_t w = g.empty() ? 0 : g[0].size();
@@ -99,6 +107,7 @@ std::vector<std::vector<T>> add_border(const std::vector<std::vector<T>>& g, con
   return res;
 }
 
+/// passable なマスを上下左右に進む多始点最短手数を返す（到達不能は −1）。O(HW)
 template <typename F>
 std::vector<std::vector<int>> grid_bfs(int h, int w, F passable, const std::vector<Point>& starts) {
   std::vector<std::vector<int>> dist(static_cast<std::size_t>(h), std::vector<int>(static_cast<std::size_t>(w), -1));
@@ -125,6 +134,7 @@ std::vector<std::vector<int>> grid_bfs(int h, int w, F passable, const std::vect
   return dist;
 }
 
+/// wall 以外のマスを上下左右に進む多始点最短手数を返す（到達不能は −1）。O(HW)
 inline std::vector<std::vector<int>> grid_bfs(const std::vector<std::string>& g, const std::vector<Point>& starts,
                                               char wall = '#') {
   const int h = static_cast<int>(g.size()), w = g.empty() ? 0 : static_cast<int>(g[0].size());
@@ -132,6 +142,7 @@ inline std::vector<std::vector<int>> grid_bfs(const std::vector<std::string>& g,
       h, w, [&](Point p) { return g[static_cast<std::size_t>(p.r)][static_cast<std::size_t>(p.c)] != wall; }, starts);
 }
 
+/// 転置を返す。O(HW)
 template <typename Row>
 std::vector<Row> transpose(const std::vector<Row>& g) {
   const std::size_t h = g.size(), w = g.empty() ? 0 : g[0].size();
@@ -141,28 +152,33 @@ std::vector<Row> transpose(const std::vector<Row>& g) {
   return res;
 }
 
+/// 左右反転を返す。O(HW)
 template <typename Row>
 std::vector<Row> flip_lr(std::vector<Row> g) {
   for (auto& row : g) std::reverse(row.begin(), row.end());
   return g;
 }
 
+/// 上下反転を返す。O(HW)
 template <typename Row>
 std::vector<Row> flip_ud(std::vector<Row> g) {
   std::reverse(g.begin(), g.end());
   return g;
 }
 
+/// 時計回りに 90° 回転した盤面を返す。O(HW)
 template <typename Row>
 std::vector<Row> rotate_cw(const std::vector<Row>& g) {
   return flip_lr(transpose(g));
 }
 
+/// 反時計回りに 90° 回転した盤面を返す。O(HW)
 template <typename Row>
 std::vector<Row> rotate_ccw(const std::vector<Row>& g) {
   return flip_ud(transpose(g));
 }
 
+/// [r0, r1) × [c0, c1) を切り出す。O(面積)
 template <typename Row>
 std::vector<Row> subgrid(const std::vector<Row>& g, int r0, int c0, int r1, int c1) {
   const int h = static_cast<int>(g.size()), w = g.empty() ? 0 : static_cast<int>(g[0].size());
@@ -175,6 +191,7 @@ std::vector<Row> subgrid(const std::vector<Row>& g, int r0, int c0, int r1, int 
   return res;
 }
 
+/// 最小の行・列が 0 になるよう平行移動して昇順に並べる。O(n log n)
 inline std::vector<Point> normalize(std::vector<Point> pts) {
   if (pts.empty()) return pts;
   int mr = pts[0].r, mc = pts[0].c;
@@ -184,11 +201,13 @@ inline std::vector<Point> normalize(std::vector<Point> pts) {
   return pts;
 }
 
+/// 連結領域のラベル（成分数 count、各マスの成分番号 label、通れないマスは −1）
 struct Labels {
   int count = 0;
   std::vector<std::vector<int>> label;
 };
 
+/// passable なマスの連結成分にラベルを付ける。O(HW)
 template <typename F>
 Labels label_components(int h, int w, F passable, bool eight = false) {
   Labels res;
@@ -216,8 +235,10 @@ Labels label_components(int h, int w, F passable, bool eight = false) {
   return res;
 }
 
+/// 二次元座標圧縮（各軸の座標 rows・cols と各点の順位 r・c）
 struct CompressedPoints {
   std::vector<int> rows, cols, r, c;
+  /// 点の列から作る。O(n log n)
   explicit CompressedPoints(const std::vector<Point>& pts) {
     for (auto& p : pts) rows.push_back(p.r), cols.push_back(p.c);
     std::sort(rows.begin(), rows.end());
@@ -231,9 +252,11 @@ struct CompressedPoints {
   }
 };
 
+/// サイコロ（top・bottom・front・back・right・left の 6 面）
 template <typename T = int>
 struct Dice {
   T top, bottom, front, back, right, left;
+  /// DIR4[k] の方向へ 1 マス転がす。O(1)
   void roll(int k) {
     T t = top;
     switch (k) {
@@ -244,10 +267,12 @@ struct Dice {
       default: assert(false);
     }
   }
+  /// 上から見て時計回りに回す。O(1)
   void turn_cw() {
     T f = front;
     front = right, right = back, back = left, left = f;
   }
+  /// 6 面が等しいか。O(1)
   friend bool operator==(const Dice& a, const Dice& b) {
     return a.top == b.top && a.bottom == b.bottom && a.front == b.front && a.back == b.back && a.right == b.right &&
            a.left == b.left;

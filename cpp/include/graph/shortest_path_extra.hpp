@@ -20,7 +20,7 @@
 // - shortest_cycle(g)  非負費用の有向グラフの最小閉路長（自己ループを含む）、無ければ std::nullopt。
 //   shortest_cycle_undirected(g) は無向（add_undirected_edge）版で、同じ辺を往復しない最小閉路。
 //   どちらも全始点 Dijkstra で O(n (n + m) log m)
-// 型の既定（guide/types.md）: DagPath の型を省略すると long long。
+// 型の既定: DagPath の型を省略すると long long。
 
 #include <algorithm>
 #include <array>
@@ -40,6 +40,7 @@
 
 namespace amentorimaru {
 
+/// DAG 上の最短路・最長路の結果（dist、到達 reached、直前の辺 prev_edge）
 template <typename T = long long>
 struct DagPath {
   std::vector<T> dist;
@@ -47,6 +48,7 @@ struct DagPath {
   std::vector<int> prev_edge;
 };
 
+/// DAG 上の最短路（longest なら最長路）。負の費用も可。O(n + m)
 template <typename T, typename S>
 DagPath<T> dag_path(const Graph<T>& g, const S& sources, bool longest = false) {
   auto order = topological_sort(g);
@@ -70,6 +72,7 @@ DagPath<T> dag_path(const Graph<T>& g, const S& sources, bool longest = false) {
   return r;
 }
 
+/// 費用が 0..max_cost の整数の最短路（Dial 法）。O(n + m + n max_cost)
 template <typename T, typename S>
 ShortestPath<T> dial(const Graph<T>& g, const S& sources, int max_cost) {
   assert(max_cost >= 0);
@@ -106,6 +109,7 @@ ShortestPath<T> dial(const Graph<T>& g, const S& sources, int max_cost) {
   return r;
 }
 
+/// 単調な優先度付きキュー（Radix Heap、キーは直前に pop したキー以上）
 template <typename V>
 struct RadixHeap {
   std::array<std::vector<std::pair<std::uint64_t, V>>, 65> b;
@@ -113,8 +117,11 @@ struct RadixHeap {
   std::size_t sz = 0;
 
   static int bucket(std::uint64_t x) { return x == 0 ? 0 : 64 - __builtin_clzll(x); }
+  /// 要素数を返す。O(1)
   std::size_t size() const { return sz; }
+  /// 空か。O(1)
   bool empty() const { return sz == 0; }
+  /// キー key で val を追加する。O(1)
   void push(std::uint64_t key, V val) {
     assert(key >= last);
     sz++;
@@ -130,11 +137,13 @@ struct RadixHeap {
     for (auto& p : b[i]) b[static_cast<std::size_t>(bucket(p.first ^ last))].push_back(std::move(p));
     b[i].clear();
   }
+  /// 最小キーを返す。償却 O(64)
   std::uint64_t top_key() {
     assert(sz > 0);
     pull();
     return last;
   }
+  /// 最小キーの {キー, 値} を取り出す。償却 O(64)
   std::pair<std::uint64_t, V> pop() {
     assert(sz > 0);
     pull();
@@ -171,6 +180,7 @@ std::vector<T> dijkstra_dense(const Graph<T>& g, int s, Cost cost) {
 }
 }  // namespace detail
 
+/// 負の費用を許す全点対最短距離（負閉路なら nullopt、未到達は infinity）。O(nm log m)
 template <typename T>
 std::optional<std::vector<std::vector<T>>> johnson(const Graph<T>& g) {
   const int n = g.size();
@@ -200,6 +210,7 @@ std::optional<std::vector<std::vector<T>>> johnson(const Graph<T>& g) {
   return res;
 }
 
+/// 暗黙グラフの A* 探索で最初に見つかるゴールまでの距離を返す（無ければ −1）。最悪 O((n + m) log m)
 template <typename T = long long, typename Goal, typename Nb, typename H>
 T astar(int n, int s, Goal is_goal, Nb neighbors, H h) {
   const std::size_t un = static_cast<std::size_t>(n);
@@ -229,6 +240,7 @@ T astar(int n, int s, Goal is_goal, Nb neighbors, H h) {
   return T(-1);
 }
 
+/// Graph 上で s から t への A* 探索の距離を返す（無ければ −1）。最悪 O((n + m) log m)
 template <typename T, typename H>
 T astar(const Graph<T>& g, int s, int t, H h) {
   return astar<T>(
@@ -239,6 +251,7 @@ T astar(const Graph<T>& g, int s, int t, H h) {
       h);
 }
 
+/// s から t への歩道の長さを短い順に最大 k 個返す。O(n + km log(km))
 template <typename T>
 std::vector<T> k_shortest_walks(const Graph<T>& g, int s, int t, int k) {
   assert(k >= 0);
@@ -266,6 +279,7 @@ std::vector<T> k_shortest_walks(const Graph<T>& g, int s, int t, int k) {
   return res;
 }
 
+/// 有向グラフの最小閉路長を返す（無ければ nullopt）。O(n (n + m) log m)
 template <typename T>
 std::optional<T> shortest_cycle(const Graph<T>& g) {
   std::optional<T> best;
@@ -283,6 +297,7 @@ std::optional<T> shortest_cycle(const Graph<T>& g) {
   return best;
 }
 
+/// 無向グラフの最小閉路長を返す（無ければ nullopt）。O(n (n + m) log m)
 template <typename T>
 std::optional<T> shortest_cycle_undirected(const Graph<T>& g) {
   // 始点 s の最短路木で、木に含まれない辺 (u, v) を足した d[u] + c + d[v] の最小。

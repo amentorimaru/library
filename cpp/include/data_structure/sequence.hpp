@@ -21,7 +21,7 @@
 //   count_less(x)。各 O(B)
 // - InsertionOrderedSet<K> s  整数キー。insert（新規なら真）、erase（あれば真）、contains、size、
 //   for_each(f) と to_vector() は残っている要素を登録順に。更新 期待 O(1)、列挙 O(n)
-// 型の既定（guide/types.md）: SplayMap<K, V>・PersistentArray・PersistentStack・PersistentQueue・InsertionOrderedSet の型を省略すると long long。
+// 型の既定: SplayMap<K, V>・PersistentArray・PersistentStack・PersistentQueue・InsertionOrderedSet の型を省略すると long long。
 
 #include <algorithm>
 #include <array>
@@ -36,6 +36,7 @@
 
 namespace amentorimaru {
 
+/// 列を乱択 treap で持ち、挿入・削除・区間作用・区間積・区間反転をする（演算は LazySegTree と同じ約束）
 template <typename S, typename F, typename Op, typename Mapping, typename Composition>
 struct ImplicitTreap {
   struct Node {
@@ -53,6 +54,7 @@ struct ImplicitTreap {
   Composition composition;
   F id;
 
+  /// 空の列を作る
   ImplicitTreap(Op op_, S e_, Mapping m_, Composition c_, F id_) : op(op_), e(e_), mapping(m_), composition(c_), id(id_) {}
 
   Node& at(int x) { return t[static_cast<std::size_t>(x)]; }
@@ -130,13 +132,16 @@ struct ImplicitTreap {
     update(b);
     return b;
   }
+  /// 長さを返す。O(1)
   int size() const { return sz(root); }
+  /// 位置 i に x を挿入する。期待 O(log n)
   void insert(int i, const S& x) {
     assert(0 <= i && i <= size());
     const int nd = make(x);
     auto [a, b] = split(root, i);
     root = merge(merge(a, nd), b);
   }
+  /// 位置 i を削除する。期待 O(log n)
   void erase(int i) {
     assert(0 <= i && i < size());
     auto [a, bc] = split(root, i);
@@ -153,18 +158,23 @@ struct ImplicitTreap {
     g(b);
     root = merge(merge(a, b), c);
   }
+  /// [l, r) の積を返す。期待 O(log n)
   S prod(int l, int r) {
     S res = e;
     with_range(l, r, [&](int b) { res = sum(b); });
     return res;
   }
+  /// [l, r) に作用 f をかける。期待 O(log n)
   void apply(int l, int r, const F& f) {
     with_range(l, r, [&](int b) { all_apply(b, f); });
   }
+  /// [l, r) を反転する。期待 O(log n)
   void reverse(int l, int r) {
     with_range(l, r, [&](int b) { toggle(b); });
   }
+  /// 位置 i の値を返す。期待 O(log n)
   S get(int i) { return prod(i, i + 1); }
+  /// 位置 i の値を x にする。期待 O(log n)
   void set(int i, const S& x) {
     with_range(i, i + 1, [&](int b) {
       at(b).val = x;
@@ -173,6 +183,7 @@ struct ImplicitTreap {
       update(b);
     });
   }
+  /// 列全体を vector で返す。O(n)
   std::vector<S> to_vector() {
     std::vector<S> res;
     std::vector<std::pair<int, bool>> st;  // {節点, 左を処理済みか}
@@ -193,6 +204,7 @@ struct ImplicitTreap {
   }
 };
 
+/// 列 v から ImplicitTreap を作る。O(n)
 template <typename S, typename F, typename Op, typename Mapping, typename Composition>
 ImplicitTreap<S, F, Op, Mapping, Composition> make_treap(const std::vector<S>& v, Op op, S e, Mapping m, Composition c, F id) {
   ImplicitTreap<S, F, Op, Mapping, Composition> t(op, e, m, c, id);
@@ -227,6 +239,7 @@ ImplicitTreap<S, F, Op, Mapping, Composition> make_treap(const std::vector<S>& v
   return t;
 }
 
+/// 順序付き辞書（splay 木）
 template <typename K = long long, typename V = long long>
 struct SplayMap {
   struct Node {
@@ -281,16 +294,20 @@ struct SplayMap {
     else if (last >= 0) splay(last);
     return res;
   }
+  /// 要素数を返す。O(1)
   std::size_t size() const { return static_cast<std::size_t>(cnt); }
+  /// k の値へのポインタを返す（無ければ nullptr）。償却 O(log n)
   V* find(const K& k) {
     const int x = lower(k);
     if (x < 0 || k < at(x).key) return nullptr;
     return &at(x).val;
   }
+  /// k 以上の最小のキーへのポインタを返す（無ければ nullptr）。償却 O(log n)
   const K* lower_bound(const K& k) {
     const int x = lower(k);
     return x < 0 ? nullptr : &at(x).key;
   }
+  /// k の値を v にする（無ければ追加）。償却 O(log n)
   void set(const K& k, const V& v) {
     if (V* p = find(k)) {
       *p = v;
@@ -327,6 +344,7 @@ struct SplayMap {
     }
     root = id;
   }
+  /// k を削除し、あれば true。償却 O(log n)
   bool erase(const K& k) {
     const int x = lower(k);
     if (x < 0 || k < at(x).key) return false;
@@ -350,6 +368,7 @@ struct SplayMap {
   }
 };
 
+/// 永続配列（版ごとの値を残す）
 template <typename T = long long>
 struct PersistentArray {
   struct Node {
@@ -360,6 +379,7 @@ struct PersistentArray {
   std::vector<Node> t;
   std::vector<int> roots;
 
+  /// 列 v を版 0 として作る。O(n)
   explicit PersistentArray(const std::vector<T>& v) : n(static_cast<int>(v.size())) {
     assert(n >= 1);
     roots.push_back(build(v, 0, n));
@@ -374,7 +394,9 @@ struct PersistentArray {
     t.push_back(Node{T{}, a, b});
     return static_cast<int>(t.size()) - 1;
   }
+  /// 版の数を返す。O(1)
   int versions() const { return static_cast<int>(roots.size()); }
+  /// 版 ver の a[i] を返す。O(log n)
   const T& get(int ver, int i) const {
     assert(0 <= i && i < n);
     int x = roots[static_cast<std::size_t>(ver)], l = 0, r = n;
@@ -385,6 +407,7 @@ struct PersistentArray {
     }
     return t[static_cast<std::size_t>(x)].val;
   }
+  /// 版 ver の a[i] を v にした新しい版の番号を返す。O(log n)
   int set(int ver, int i, const T& v) {
     assert(0 <= i && i < n);
     std::vector<std::pair<int, bool>> path;
@@ -409,6 +432,7 @@ struct PersistentArray {
   }
 };
 
+/// 永続スタック（版 0 は空）
 template <typename T = long long>
 struct PersistentStack {
   struct Node {
@@ -418,26 +442,32 @@ struct PersistentStack {
   std::vector<Node> t;
   std::vector<int> head{-1};  // 版 → 先頭節点
 
+  /// 版 ver に x を積んだ新しい版の番号を返す。O(1)
   int push(int ver, const T& x) {
     const int h = head[static_cast<std::size_t>(ver)];
     t.push_back(Node{x, h, h < 0 ? 1 : t[static_cast<std::size_t>(h)].size + 1});
     head.push_back(static_cast<int>(t.size()) - 1);
     return static_cast<int>(head.size()) - 1;
   }
+  /// 版 ver から 1 個取り除いた新しい版の番号を返す。O(1)
   int pop(int ver) {
     const int h = head[static_cast<std::size_t>(ver)];
     assert(h >= 0);
     head.push_back(t[static_cast<std::size_t>(h)].next);
     return static_cast<int>(head.size()) - 1;
   }
+  /// 版 ver が空か。O(1)
   bool empty(int ver) const { return head[static_cast<std::size_t>(ver)] < 0; }
+  /// 版 ver の要素数を返す。O(1)
   int size(int ver) const {
     const int h = head[static_cast<std::size_t>(ver)];
     return h < 0 ? 0 : t[static_cast<std::size_t>(h)].size;
   }
+  /// 版 ver の先頭を返す。O(1)
   const T& top(int ver) const { return t[static_cast<std::size_t>(head[static_cast<std::size_t>(ver)])].val; }
 };
 
+/// 永続キュー（版 0 は空）
 template <typename T = long long>
 struct PersistentQueue {
   // 追加した要素を木で持つ（親が 1 つ前の要素）。版は {末尾の節点, 大きさ}
@@ -452,6 +482,7 @@ struct PersistentQueue {
     }
     return v;
   }
+  /// 版 vr の末尾に x を加えた新しい版の番号を返す。O(log q)
   int push(int vr, const T& x) {
     auto [back, sz] = ver[static_cast<std::size_t>(vr)];
     const int id = static_cast<int>(val.size());
@@ -470,14 +501,18 @@ struct PersistentQueue {
     ver.push_back({id, sz + 1});
     return static_cast<int>(ver.size()) - 1;
   }
+  /// 版 vr の先頭を除いた新しい版の番号を返す。O(1)
   int pop(int vr) {
     auto [back, sz] = ver[static_cast<std::size_t>(vr)];
     assert(sz > 0);
     ver.push_back({sz == 1 ? -1 : back, sz - 1});
     return static_cast<int>(ver.size()) - 1;
   }
+  /// 版 vr の要素数を返す。O(1)
   int size(int vr) const { return ver[static_cast<std::size_t>(vr)].second; }
+  /// 版 vr が空か。O(1)
   bool empty(int vr) const { return size(vr) == 0; }
+  /// 版 vr の先頭を返す。O(log q)
   const T& front(int vr) const {
     auto [back, sz] = ver[static_cast<std::size_t>(vr)];
     assert(sz > 0);
@@ -485,27 +520,36 @@ struct PersistentQueue {
   }
 };
 
+/// 長さを実行時に決める bitset
 struct DynamicBitset {
   std::size_t n = 0;
   std::vector<std::uint64_t> w;
 
+  /// 長さ n の全 0 で作る。O(n / 64)
   explicit DynamicBitset(std::size_t n_ = 0) : n(n_), w((n_ + 63) / 64, 0) {}
   void trim() {
     if (n % 64 && !w.empty()) w.back() &= (std::uint64_t{1} << (n % 64)) - 1;
   }
+  /// 長さを返す。O(1)
   std::size_t size() const { return n; }
+  /// 長さを m に変える。O(m / 64)
   void resize(std::size_t m) {
     n = m;
     w.resize((m + 63) / 64, 0);
     trim();
   }
+  /// ビット i を返す。O(1)
   bool test(std::size_t i) const { return w[i >> 6] >> (i & 63) & 1; }
+  /// ビット i を v にする。O(1)
   void set(std::size_t i, bool v = true) {
     if (v) w[i >> 6] |= std::uint64_t{1} << (i & 63);
     else w[i >> 6] &= ~(std::uint64_t{1} << (i & 63));
   }
+  /// ビット i を 0 にする。O(1)
   void reset(std::size_t i) { set(i, false); }
+  /// ビット i を反転する。O(1)
   void flip(std::size_t i) { w[i >> 6] ^= std::uint64_t{1} << (i & 63); }
+  /// ビットごとの演算 & | ^ ~ << >>（と複合代入）。O(n / 64)
   DynamicBitset& operator&=(const DynamicBitset& o) {
     assert(n == o.n);
     for (std::size_t i = 0; i < w.size(); i++) w[i] &= o.w[i];
@@ -559,12 +603,15 @@ struct DynamicBitset {
   friend DynamicBitset operator^(DynamicBitset a, const DynamicBitset& b) { return a ^= b; }
   friend DynamicBitset operator<<(DynamicBitset a, std::size_t s) { return a <<= s; }
   friend DynamicBitset operator>>(DynamicBitset a, std::size_t s) { return a >>= s; }
+  /// 等しいか。O(n / 64)
   bool operator==(const DynamicBitset& o) const { return n == o.n && w == o.w; }
+  /// 1 の個数を返す。O(n / 64)
   std::size_t count() const {
     std::size_t c = 0;
     for (auto x : w) c += static_cast<std::size_t>(__builtin_popcountll(x));
     return c;
   }
+  /// 1 があるか。O(n / 64)
   bool any() const {
     for (auto x : w) {
       if (x) return true;
@@ -582,10 +629,13 @@ struct DynamicBitset {
     }
     return b * 64 + static_cast<std::size_t>(__builtin_ctzll(x));
   }
+  /// 最初の 1 の位置を返す（無ければ n）。O(n / 64)
   std::size_t find_first() const { return find_from(0); }
+  /// i より後の最初の 1 の位置を返す（無ければ n）。O(n / 64)
   std::size_t find_next(std::size_t i) const { return find_from(i + 1); }
 };
 
+/// [0, 2^B) の整数の多重集合（Binary Trie、全体 xor つき）
 template <int B = 30>
 struct BinaryTrie {
   struct Node {
@@ -595,8 +645,11 @@ struct BinaryTrie {
   std::vector<Node> t{Node{}};
   std::uint64_t lazy = 0;  // 全要素に xor する値
 
+  /// 要素数を返す。O(1)
   int size() const { return t[0].cnt; }
+  /// 全要素を x ^ v に置き換える。O(1)
   void xor_all(std::uint64_t v) { lazy ^= v; }
+  /// x を k 個追加する。O(B)
   void insert(std::uint64_t x, int k = 1) {
     assert(x >> B == 0);
     x ^= lazy;
@@ -612,12 +665,14 @@ struct BinaryTrie {
       t[static_cast<std::size_t>(v)].cnt += k;
     }
   }
+  /// x の個数を返す。O(B)
   int count(std::uint64_t x) const {
     x ^= lazy;
     int v = 0;
     for (int b = B - 1; b >= 0 && v >= 0; b--) v = t[static_cast<std::size_t>(v)].ch[x >> b & 1];
     return v < 0 ? 0 : t[static_cast<std::size_t>(v)].cnt;
   }
+  /// x を k 個削除する。O(B)
   void erase(std::uint64_t x, int k = 1) {
     assert(count(x) >= k);
     x ^= lazy;
@@ -643,8 +698,11 @@ struct BinaryTrie {
     }
     return res;
   }
+  /// min (a ^ v) を返す（非空）。O(B)
   std::uint64_t min_xor(std::uint64_t v) const { return extreme(v, 0); }
+  /// max (a ^ v) を返す（非空）。O(B)
   std::uint64_t max_xor(std::uint64_t v) const { return extreme(v, 1); }
+  /// 小さい方から k 番目（0 始まり）を返す。O(B)
   std::uint64_t kth(int k) const {  // xor_all を反映した値の小さい方から k 番目
     assert(0 <= k && k < size());
     int x = 0;
@@ -662,6 +720,7 @@ struct BinaryTrie {
     }
     return res;
   }
+  /// y 未満の個数を返す。O(B)
   int count_less(std::uint64_t y) const {
     int x = 0, res = 0;
     for (int b = B - 1; b >= 0 && x >= 0; b--) {
@@ -677,6 +736,7 @@ struct BinaryTrie {
   }
 };
 
+/// 挿入順を保つ整数キーの集合
 template <typename K = long long>
 struct InsertionOrderedSet {
   struct Node {
@@ -688,8 +748,11 @@ struct InsertionOrderedSet {
   HashMap<K, int> where;
   int head = -1, tail = -1;
 
+  /// 要素数を返す。O(1)
   std::size_t size() const { return where.size(); }
+  /// k を含むか。期待 O(1)
   bool contains(K k) const { return where.contains(k); }
+  /// k を末尾に追加し、新規なら true。期待 O(1)
   bool insert(K k) {
     if (where.contains(k)) return false;
     int id;
@@ -707,6 +770,7 @@ struct InsertionOrderedSet {
     where.insert(k, id);
     return true;
   }
+  /// k を削除し、あれば true。期待 O(1)
   bool erase(K k) {
     int* p = where.find(k);
     if (!p) return false;
@@ -720,10 +784,12 @@ struct InsertionOrderedSet {
     free_ids.push_back(id);
     return true;
   }
+  /// 残っている要素を登録順に f へ渡す。O(n)
   template <typename F>
   void for_each(F f) const {
     for (int x = head; x >= 0; x = t[static_cast<std::size_t>(x)].next) f(t[static_cast<std::size_t>(x)].key);
   }
+  /// 残っている要素を登録順に返す。O(n)
   std::vector<K> to_vector() const {
     std::vector<K> r;
     for_each([&](K k) { r.push_back(k); });

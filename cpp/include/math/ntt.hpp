@@ -50,7 +50,9 @@ namespace ntt_detail {
 }  // namespace ntt_detail
 
 // 結果長 n + m − 1 が size_t で表せるか（n, m >= 1）
+/// 長さ n と m の積の結果長が size_t で表せるか。O(1)
 constexpr bool ntt_result_length_ok(std::size_t n, std::size_t m) { return n - 1 <= SIZE_MAX - m; }
+/// 長さ n, m の積に必要な変換長（2 冪）を返す（空や表せなければ 0）。O(log L)
 constexpr std::size_t ntt_length(std::size_t n, std::size_t m) {
   if (n == 0 || m == 0) return 0;
   if (!ntt_result_length_ok(n, m)) return 0;  // 結果長が表せない
@@ -121,6 +123,7 @@ RootTable<mint>& roots() {
 }  // namespace ntt_detail
 
 // modint の型 mint で長さ L の NTT ができるか（静的な法はコンパイル時の値、動的な法は現在の法で判定）
+/// その modint の法で変換長 L の NTT ができるか。O(log)
 template <typename mint>
 bool ntt_supports_mint(std::size_t L) {
   if (L == 0 || (L & (L - 1)) != 0) return false;
@@ -137,6 +140,7 @@ bool ntt_supports_mint(std::size_t L) {
   return lg <= k;
 }
 
+/// modint の列をその場で NTT する（長さは 2 冪、inverse なら逆変換で 1/n 倍）。O(n log n)
 template <typename mint>
 void ntt(std::vector<mint>& a, bool inverse) {
   const std::size_t n = a.size();
@@ -211,11 +215,13 @@ void xform_multiply(std::vector<mint>& a, const std::vector<mint>& b) {
 }  // namespace ntt_detail
 
 // AVX2 版の利用を切り替える（CPU が非対応、または AMENTORIMARU_NO_AVX2 なら常に偽）。切り替え後の状態を返す
+/// AVX2 版の利用を切り替え、切り替え後の状態を返す。O(1)
 inline bool ntt_use_avx2(bool on) {
   ntt_detail::avx2_flag() = on && ntt_avx2::cpu_has_avx2();
   return ntt_detail::avx2_active();
 }
 
+/// modint の列の積を返す（短い側 40 以下は素朴法、他は NTT）。O(L log L)
 template <typename mint>
 std::vector<mint> convolution(std::vector<mint> a, std::vector<mint> b) {
   if (a.empty() || b.empty()) return {};
@@ -236,6 +242,7 @@ std::vector<mint> convolution(std::vector<mint> a, std::vector<mint> b) {
   return a;
 }
 
+/// convolution_ntt<P> が長さ n, m で使えるか。O(1)
 template <std::uint32_t P = 998244353>
 bool convolution_ntt_supported(std::size_t n, std::size_t m) {
   if (n == 0 || m == 0) return true;
@@ -244,6 +251,7 @@ bool convolution_ntt_supported(std::size_t n, std::size_t m) {
   return ntt_traits<P>::supports_length(ntt_length(n, m));  // 表せない変換長は 0 で、supports_length(0) は偽
 }
 
+/// long long の 2 列の積を mod P で返す（入力は負でも可）。O(L log L)
 template <std::uint32_t P = 998244353>
 std::vector<long long> convolution_ntt(const std::vector<long long>& a, const std::vector<long long>& b) {
   static_assert(ntt_traits<P>::is_prime, "convolution_ntt: P は素数（NTT 向きの素数）であること");

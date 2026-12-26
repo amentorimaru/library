@@ -125,16 +125,20 @@ double magnitude(const T& x) {
 }
 }  // namespace mat_detail
 
+/// N × N の固定長行列（std::array）
 template <typename T, std::size_t N>
 struct FixedMatrix {
   std::array<std::array<T, N>, N> a{};
+  /// i 行目を返す。O(1)
   std::array<T, N>& operator[](std::size_t i) { return a[i]; }
   const std::array<T, N>& operator[](std::size_t i) const { return a[i]; }
+  /// 単位行列を返す。O(N²)
   static FixedMatrix identity() {
     FixedMatrix r;
     for (std::size_t i = 0; i < N; i++) r.a[i][i] = T(1);
     return r;
   }
+  /// 行列の積を返す。O(N³)
   FixedMatrix operator*(const FixedMatrix& b) const {
     FixedMatrix r;
     for (std::size_t i = 0; i < N; i++)
@@ -142,6 +146,7 @@ struct FixedMatrix {
         for (std::size_t j = 0; j < N; j++) r.a[i][j] += a[i][k] * b.a[k][j];
     return r;
   }
+  /// k 乗を返す。O(N³ log k)
   FixedMatrix pow(std::uint64_t k) const {
     FixedMatrix r = identity(), x = *this;
     while (k) {
@@ -153,35 +158,46 @@ struct FixedMatrix {
   }
 };
 
+/// FixedMatrix<T, N> の別名（T の既定は long long）
 template <std::size_t N, typename T = long long>
 using StaticMatrix = FixedMatrix<T, N>;
 
+/// ad − bc を返す。O(1)
 template <typename T>
 T det2(const T& a, const T& b, const T& c, const T& d) {
   return a * d - b * c;
 }
+/// 3 × 3 の行列式を返す。O(1)
 template <typename T>
 T det3(const FixedMatrix<T, 3>& m) {
   return m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) +
          m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
 }
 
+/// n × m の動的行列
 template <typename T = long long>
 struct Matrix {
   std::size_t n = 0, m = 0;
   std::vector<std::vector<T>> a;
   Matrix() = default;
+  /// n × m を init で埋めて作る。O(nm)
   Matrix(std::size_t n_, std::size_t m_, T init = T()) : n(n_), m(m_), a(n_, std::vector<T>(m_, init)) {}
+  /// 二次元 vector から作る。O(nm)
   explicit Matrix(const std::vector<std::vector<T>>& v) : n(v.size()), m(v.empty() ? 0 : v[0].size()), a(v) {}
+  /// 行数を返す。O(1)
   std::size_t rows() const { return n; }
+  /// 列数を返す。O(1)
   std::size_t cols() const { return m; }
+  /// i 行目を返す。O(1)
   std::vector<T>& operator[](std::size_t i) { return a[i]; }
   const std::vector<T>& operator[](std::size_t i) const { return a[i]; }
+  /// n × n の単位行列を返す。O(n²)
   static Matrix identity(std::size_t n) {
     Matrix r(n, n);
     for (std::size_t i = 0; i < n; i++) r.a[i][i] = T(1);
     return r;
   }
+  /// 和を返す。O(nm)
   Matrix operator+(const Matrix& b) const {
     assert(n == b.n && m == b.m);
     Matrix r = *this;
@@ -189,6 +205,7 @@ struct Matrix {
       for (std::size_t j = 0; j < m; j++) r.a[i][j] += b.a[i][j];
     return r;
   }
+  /// 差を返す。O(nm)
   Matrix operator-(const Matrix& b) const {
     assert(n == b.n && m == b.m);
     Matrix r = *this;
@@ -196,6 +213,7 @@ struct Matrix {
       for (std::size_t j = 0; j < m; j++) r.a[i][j] -= b.a[i][j];
     return r;
   }
+  /// 積を返す（modint は剰余をまとめて取る）。O(nkm)
   Matrix operator*(const Matrix& b) const {
     assert(m == b.n);
     Matrix r(n, b.m);
@@ -233,6 +251,7 @@ struct Matrix {
       }
     return r;
   }
+  /// 行列とベクトルの積を返す。O(nm)
   std::vector<T> mul_vec(const std::vector<T>& v) const {
     assert(v.size() == m);
     std::vector<T> r(n, T());
@@ -240,6 +259,7 @@ struct Matrix {
       for (std::size_t j = 0; j < m; j++) r[i] += a[i][j] * v[j];
     return r;
   }
+  /// k 乗を返す（正方）。O(n³ log k)
   Matrix pow(std::uint64_t k) const {
     assert(n == m);
     Matrix r = identity(n), x = *this;
@@ -252,9 +272,11 @@ struct Matrix {
   }
 };
 
+/// Matrix<StaticModInt<M>> の別名
 template <std::uint32_t M = 998244353>
 using ModMatrix = Matrix<StaticModInt<M>>;
 
+/// 行簡約階段形にし（その場）、主成分のある列の番号を返す（体のみ）。O(nm min(n, m))
 template <typename T>
 std::vector<std::size_t> gaussian_elimination(Matrix<T>& a) {
   static_assert(mat_detail::field_like_v<T>, "gaussian_elimination: 体の要素型（modint、double など）が必要。整数行列は割り算が切り捨てになる");
@@ -279,6 +301,7 @@ std::vector<std::size_t> gaussian_elimination(Matrix<T>& a) {
   return piv;
 }
 
+/// 行列式を返す（体は消去法、整数型は割り算を使わず真の値）。O(n³)
 template <typename T>
 T determinant(Matrix<T> a) {
   assert(a.n == a.m);
@@ -311,6 +334,7 @@ T determinant(Matrix<T> a) {
   }
 }
 
+/// 逆行列を返す（特異なら nullopt、体のみ）。O(n³)
 template <typename T>
 std::optional<Matrix<T>> inverse(const Matrix<T>& a) {
   static_assert(mat_detail::field_like_v<T>, "inverse: 体の要素型（modint、double など）が必要");
@@ -330,6 +354,7 @@ std::optional<Matrix<T>> inverse(const Matrix<T>& a) {
   return r;
 }
 
+/// a x = b を解き {特殊解, 核の基底} を返す（解なしは nullopt、体のみ）。O(nm min(n, m))
 template <typename T>
 std::optional<std::pair<std::vector<T>, std::vector<std::vector<T>>>> solve_linear(const Matrix<T>& a, const std::vector<T>& b) {
   static_assert(mat_detail::field_like_v<T>, "solve_linear: 体の要素型（modint、double など）が必要");
@@ -356,16 +381,19 @@ std::optional<std::pair<std::vector<T>, std::vector<std::vector<T>>>> solve_line
   return std::make_pair(x, basis);
 }
 
+/// 階数を返す（体のみ）。O(nm min(n, m))
 template <typename T>
 std::size_t matrix_rank(Matrix<T> a) {
   static_assert(mat_detail::field_like_v<T>, "matrix_rank: 体の要素型（modint、double など）が必要");
   return gaussian_elimination(a).size();
 }
+/// a x = 0 の解空間の基底を返す（体のみ）。O(nm min(n, m))
 template <typename T>
 std::vector<std::vector<T>> kernel_basis(const Matrix<T>& a) {
   return solve_linear(a, std::vector<T>(a.n, T()))->second;
 }
 
+/// 特性多項式 det(xI − a) の係数（添字が次数）を返す（体のみ）。O(n³)
 template <typename T>
 std::vector<T> characteristic_polynomial(Matrix<T> a) {
   static_assert(mat_detail::field_like_v<T>, "characteristic_polynomial: 体の要素型（modint、double など）が必要");
@@ -408,6 +436,7 @@ std::vector<T> characteristic_polynomial(Matrix<T> a) {
   return p[n];
 }
 
+/// 疎行列（ベクトルとの積用）
 template <typename T = long long>
 struct SparseMatrix {
   std::size_t n, m;
@@ -415,7 +444,9 @@ struct SparseMatrix {
   std::vector<std::size_t> start;
   std::vector<std::pair<std::size_t, T>> ent;
   bool built = false;
+  /// n × m の零行列を作る
   SparseMatrix(std::size_t n_, std::size_t m_) : n(n_), m(m_) {}
+  /// (i, j) に v を加える（同じ位置は和）。O(1)
   void add(std::size_t i, std::size_t j, T v) {
     assert(i < n && j < m);
     raw.push_back({i, {j, v}});
@@ -430,6 +461,7 @@ struct SparseMatrix {
     for (auto& e : raw) ent[pos[e.first]++] = e.second;
     built = true;
   }
+  /// 行列とベクトルの積を返す。O(n + 非零数)
   std::vector<T> mul(const std::vector<T>& v) {
     assert(v.size() == m);
     if (!built) build();
@@ -440,6 +472,7 @@ struct SparseMatrix {
   }
 };
 
+/// 半環上の行列積 ⊕_k a[i][k] ⊗ b[k][j] を返す。O(n³)
 template <typename T, typename Add, typename Mul>
 std::vector<std::vector<T>> semiring_mul(const std::vector<std::vector<T>>& a, const std::vector<std::vector<T>>& b, Add add, Mul mul, T zero) {
   const std::size_t n = a.size(), k = b.size(), m = b.empty() ? 0 : b[0].size();
@@ -452,6 +485,7 @@ std::vector<std::vector<T>> semiring_mul(const std::vector<std::vector<T>>& a, c
   return r;
 }
 
+/// (min, +) の行列積を返す（max() を ∞ として扱う）。O(n³)
 template <typename T>
 std::vector<std::vector<T>> min_plus_mul(const std::vector<std::vector<T>>& a, const std::vector<std::vector<T>>& b) {
   const T INF = std::numeric_limits<T>::max();
@@ -460,22 +494,30 @@ std::vector<std::vector<T>> min_plus_mul(const std::vector<std::vector<T>>& a, c
       INF);
 }
 
+/// 3 × 3 同次座標による平面のアフィン変換
 template <typename T = long long>
 struct Affine2D {
   // [[a, b, c], [d, e, f], [0, 0, 1]]
   T a = T(1), b = T(), c = T(), d = T(), e = T(1), f = T();
+  /// 平行移動を返す。O(1)
   static Affine2D translate(T dx, T dy) { return {T(1), T(), dx, T(), T(1), dy}; }
+  /// 拡大縮小を返す。O(1)
   static Affine2D scale(T sx, T sy) { return {sx, T(), T(), T(), sy, T()}; }
+  /// 角 theta の回転を返す（浮動小数点）。O(1)
   static Affine2D rotate(T theta) {
     static_assert(std::is_floating_point_v<T>);
     return {std::cos(theta), -std::sin(theta), T(), std::sin(theta), std::cos(theta), T()};
   }
+  /// 反時計回り 90° の回転を返す。O(1)
   static Affine2D rotate90() { return {T(), T(-1), T(), T(1), T(), T()}; }
+  /// x 軸に関する反転を返す。O(1)
   static Affine2D reflect_x() { return {T(1), T(), T(), T(), T(-1), T()}; }
   // 自分を適用した後に g
+  /// 自分の後に g を適用する変換を返す。O(1)
   Affine2D then(const Affine2D& g) const {
     return {g.a * a + g.b * d, g.a * b + g.b * e, g.a * c + g.b * f + g.c, g.d * a + g.e * d, g.d * b + g.e * e, g.d * c + g.e * f + g.f};
   }
+  /// 点 (x, y) を変換した座標を返す。O(1)
   std::pair<T, T> apply(T x, T y) const { return {a * x + b * y + c, d * x + e * y + f}; }
 };
 

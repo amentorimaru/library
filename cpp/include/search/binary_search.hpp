@@ -14,6 +14,7 @@
 
 namespace amentorimaru {
 
+/// pred(ok) が真・pred(ng) が偽のとき、境界の ok 側を返す（ok > ng も可）。O(log |ok − ng|) 回の評価
 template <typename T, typename F>
 T bin_search(T ok, T ng, F pred) {
   static_assert(std::is_integral<T>::value);
@@ -35,6 +36,7 @@ T bin_search(T ok, T ng, F pred) {
   return ok;
 }
 
+/// 実数の二分探索で境界の ok 側を返す。iter 回の評価
 template <typename F>
 double bin_search_real(double ok, double ng, F pred, int iter = 100) {
   for (int i = 0; i < iter; i++) {

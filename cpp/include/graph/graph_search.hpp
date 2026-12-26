@@ -32,6 +32,7 @@
 
 namespace amentorimaru {
 
+/// 大きさ k 以下の頂点被覆を返す（無ければ nullopt）。O(2^k (n + m))
 template <typename T>
 std::optional<std::vector<int>> vertex_cover_at_most(const Graph<T>& g, int k) {
   std::vector<std::pair<int, int>> es;
@@ -133,6 +134,7 @@ inline std::vector<int> bits_to_list(std::uint64_t x) {
 }
 }  // namespace detail
 
+/// 最大独立集合を返す（n <= 64、40 程度まで実用）。指数時間
 template <typename T>
 std::vector<int> maximum_independent_set(const Graph<T>& g) {
   std::vector<char> loop;
@@ -145,6 +147,7 @@ std::vector<int> maximum_independent_set(const Graph<T>& g) {
   return detail::bits_to_list(detail::mis_bits(a, cand));
 }
 
+/// 最大クリークを返す（n <= 64）。指数時間
 template <typename T>
 std::vector<int> maximum_clique(const Graph<T>& g) {
   std::vector<char> loop;
@@ -155,6 +158,7 @@ std::vector<int> maximum_clique(const Graph<T>& g) {
   return detail::bits_to_list(detail::mis_bits(a, all));
 }
 
+/// 全極大クリークについて f(頂点の昇順列) を呼ぶ（n <= 64）。指数時間
 template <typename T, typename F>
 void maximal_cliques(const Graph<T>& g, F f) {
   std::vector<char> loop;
@@ -185,6 +189,7 @@ void maximal_cliques(const Graph<T>& g, F f) {
   rec(0, all, 0);
 }
 
+/// 彩色数を返す（n <= 30、自己ループがあれば −1）。O(2^n n)
 template <typename T>
 int chromatic_number(const Graph<T>& g) {
   std::vector<char> loop;
@@ -225,6 +230,7 @@ int chromatic_number(const Graph<T>& g) {
   return static_cast<int>(n);
 }
 
+/// 単純グラフの三角形ごとに f(a, b, c) を呼ぶ。O(n + m√m)
 template <typename T, typename F>
 void for_each_triangle(const Graph<T>& g, F f) {
   const std::size_t n = static_cast<std::size_t>(g.size());
@@ -251,6 +257,7 @@ void for_each_triangle(const Graph<T>& g, F f) {
   }
 }
 
+/// 長さ 4 の閉路を 1 つ返す（無ければ nullopt）。O(n² + m)
 template <typename T>
 std::optional<std::array<int, 4>> four_cycle(const Graph<T>& g) {
   const std::size_t n = static_cast<std::size_t>(g.size());

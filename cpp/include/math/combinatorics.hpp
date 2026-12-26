@@ -38,6 +38,7 @@
 
 namespace amentorimaru {
 
+/// 各要素の逆元をまとめて返す（すべて可逆）。O(n + log mod)
 template <typename mint>
 std::vector<mint> batch_inverse(const std::vector<mint>& a) {
   const std::size_t n = a.size();
@@ -51,9 +52,11 @@ std::vector<mint> batch_inverse(const std::vector<mint>& a) {
   return res;
 }
 
+/// 階乗・逆階乗の表と二項係数（N < 法、法は素数）
 template <typename mint = modint998244353>
 struct Factorials {
   std::vector<mint> f, fi;
+  /// 0..N の表を作る。O(N + log p)
   explicit Factorials(int N) : f(static_cast<std::size_t>(N) + 1), fi(static_cast<std::size_t>(N) + 1) {
     assert(0 <= N && static_cast<long long>(N) < static_cast<long long>(mint::mod()));
     f[0] = 1;
@@ -61,31 +64,39 @@ struct Factorials {
     fi.back() = f.back().inv();
     for (std::size_t i = f.size() - 1; i > 0; i--) fi[i - 1] = fi[i] * mint(static_cast<long long>(i));
   }
+  /// 表の上限 N を返す。O(1)
   int max_n() const { return static_cast<int>(f.size()) - 1; }
+  /// n! を返す。O(1)
   mint fact(int n) const {
     assert(0 <= n && n <= max_n());
     return f[static_cast<std::size_t>(n)];
   }
+  /// 1 / n! を返す。O(1)
   mint inv_fact(int n) const {
     assert(0 <= n && n <= max_n());
     return fi[static_cast<std::size_t>(n)];
   }
+  /// 1 / n（n >= 1）を返す。O(1)
   mint inv(int n) const {
     assert(1 <= n && n <= max_n());
     return fi[static_cast<std::size_t>(n)] * f[static_cast<std::size_t>(n - 1)];
   }
+  /// 二項係数 C(n, k)（範囲外は 0）を返す。O(1)
   mint C(int n, int k) const {
     if (k < 0 || n < 0 || k > n) return mint(0);
     return fact(n) * inv_fact(k) * inv_fact(n - k);
   }
+  /// 順列の数 P(n, k) を返す。O(1)
   mint P(int n, int k) const {
     if (k < 0 || n < 0 || k > n) return mint(0);
     return fact(n) * inv_fact(n - k);
   }
+  /// 重複組合せ H(n, k) = C(n + k − 1, k) を返す。O(1)
   mint H(int n, int k) const {
     if (n == 0) return mint(k == 0 ? 1 : 0);
     return C(n + k - 1, k);
   }
+  /// 多項係数 (Σcnt)! / Π cnt! を返す。O(|cnt|)
   mint multinomial(const std::vector<int>& cnt) const {
     int s = 0;
     mint r = 1;
@@ -98,6 +109,7 @@ struct Factorials {
   }
 };
 
+/// n が大きく k が小さい C(n, k) を返す。O(k + log p)
 template <typename mint = modint998244353>
 mint binom_large_n(long long n, long long k) {
   if (k < 0 || n < 0 || k > n) return mint(0);
@@ -107,9 +119,11 @@ mint binom_large_n(long long n, long long k) {
   return num / den;
 }
 
+/// 小さい素数 p を法とする二項係数（Lucas の定理）
 struct Lucas {
   int p;
   std::vector<std::vector<int>> c;  // c[n][k]（n, k < p）
+  /// 素数 p の表を作る。O(p²)
   explicit Lucas(int p_) : p(p_), c(static_cast<std::size_t>(p_), std::vector<int>(static_cast<std::size_t>(p_), 0)) {
     assert(2 <= p && p <= 5000);
     for (int n = 0; n < p; n++) {
@@ -119,6 +133,7 @@ struct Lucas {
             (c[static_cast<std::size_t>(n - 1)][static_cast<std::size_t>(k - 1)] + (k < n ? c[static_cast<std::size_t>(n - 1)][static_cast<std::size_t>(k)] : 0)) % p;
     }
   }
+  /// C(n, k) mod p を返す。O(log_p n)
   int operator()(long long n, long long k) const {
     if (k < 0 || n < 0 || k > n) return 0;
     long long r = 1;
@@ -132,6 +147,7 @@ struct Lucas {
   }
 };
 
+/// 任意の法 m（合成数可）で C(n, k) を返す。O(n(k + 1))
 inline long long binom_table_mod(int n, int k, long long m = 998244353) {
   assert(m >= 1);
   if (k < 0 || n < 0 || k > n) return 0;
@@ -142,6 +158,7 @@ inline long long binom_table_mod(int n, int k, long long m = 998244353) {
   return row[static_cast<std::size_t>(k)];
 }
 
+/// Catalan 数 C_0..C_n を返す（法は任意）。O(n²)
 template <typename mint = modint998244353>
 std::vector<mint> catalan(int n) {
   std::vector<mint> c(static_cast<std::size_t>(n) + 1, mint(0));
@@ -151,6 +168,7 @@ std::vector<mint> catalan(int n) {
   return c;
 }
 
+/// 完全順列の数 D_0..D_n を返す（法は任意）。O(n)
 template <typename mint = modint998244353>
 std::vector<mint> derangements(int n) {
   std::vector<mint> d(static_cast<std::size_t>(n) + 1, mint(0));
@@ -159,6 +177,7 @@ std::vector<mint> derangements(int n) {
   return d;
 }
 
+/// 符号なし第一種 Stirling 数の表 [0..n][0..k] を返す。O(n(k + 1))
 template <typename mint = modint998244353>
 std::vector<std::vector<mint>> stirling1(int n, int k) {
   std::vector<std::vector<mint>> s(static_cast<std::size_t>(n) + 1, std::vector<mint>(static_cast<std::size_t>(k) + 1, mint(0)));
@@ -168,6 +187,7 @@ std::vector<std::vector<mint>> stirling1(int n, int k) {
   return s;
 }
 
+/// 第二種 Stirling 数の表 [0..n][0..k] を返す。O(n(k + 1))
 template <typename mint = modint998244353>
 std::vector<std::vector<mint>> stirling2(int n, int k) {
   std::vector<std::vector<mint>> s(static_cast<std::size_t>(n) + 1, std::vector<mint>(static_cast<std::size_t>(k) + 1, mint(0)));
@@ -177,6 +197,7 @@ std::vector<std::vector<mint>> stirling2(int n, int k) {
   return s;
 }
 
+/// Bell 数 B_0..B_n を返す（法は任意）。O(n²)
 template <typename mint = modint998244353>
 std::vector<mint> bell(int n) {
   auto s = stirling2<mint>(n, n);
@@ -186,6 +207,7 @@ std::vector<mint> bell(int n) {
   return b;
 }
 
+/// 分割数 p(0)..p(n) を返す（法は任意）。O(n²)
 template <typename mint = modint998244353>
 std::vector<mint> partitions(int n) {
   std::vector<mint> p(static_cast<std::size_t>(n) + 1, mint(0));
@@ -195,6 +217,7 @@ std::vector<mint> partitions(int n) {
   return p;
 }
 
+/// 1^k + … + N^k を返す（法は素数）。O(k log k)（法が小さいと O(p log k)）
 template <typename mint = modint998244353>
 mint power_sum(long long N, int k) {
   assert(N >= 0 && k >= 0);
@@ -230,6 +253,7 @@ mint power_sum(long long N, int k) {
   return res;
 }
 
+/// f(mask)（mask の条件をすべて満たす個数）から、少なくとも 1 つ満たす個数を包除原理で返す。O(2^k 回の評価)
 template <typename T = long long, typename F>
 T inclusion_exclusion(int k, F f) {
   assert(0 <= k && k < 63);
@@ -245,6 +269,7 @@ T inclusion_exclusion(int k, F f) {
   return res;
 }
 
+/// 各群元で固定される数の平均（Burnside の補題で同値類の数）を返す。O(|G|)
 template <typename T>
 T burnside(const std::vector<T>& fixed) {
   assert(!fixed.empty());

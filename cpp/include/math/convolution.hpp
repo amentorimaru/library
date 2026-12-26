@@ -22,7 +22,7 @@
 //   long long 列なら convolution_ll を使う。O(n log n)
 // - OnlineConvolution<mint> oc  push(a_i, b_i) は a_0..a_i, b_0..b_i が揃った時点の積の i 次係数を返す。
 //   2 冪の正方形ブロックに分けて合計 O(n log² n)
-// 型の既定（guide/types.md）: OnlineConvolution の mint を省略すると modint998244353。convolution_mod の法を省略すると 998244353。
+// 型の既定: OnlineConvolution の mint を省略すると modint998244353。convolution_mod の法を省略すると 998244353。
 
 #include <algorithm>
 #include <cassert>
@@ -69,6 +69,7 @@ inline std::vector<Garner> crt3(const std::vector<long long>& a, const std::vect
 }
 }  // namespace conv_detail
 
+/// long long 列の積を正確に返す（3 素数 NTT と CRT、各係数が long long に収まること）。O(L log L)
 inline std::vector<long long> convolution_ll(const std::vector<long long>& a, const std::vector<long long>& b) {
   if (a.empty() || b.empty()) return {};
   using namespace conv_detail;
@@ -86,6 +87,7 @@ inline std::vector<long long> convolution_ll(const std::vector<long long>& a, co
 }
 
 // convolution_mod の経路。入力の長さと法だけで決まる（巨大な配列を作らずに検査できる）
+/// convolution_mod が選ぶ計算方法
 enum class ConvRoute { empty, zero, naive, single, crt, unsupported };
 
 namespace conv_detail {
@@ -99,6 +101,7 @@ inline bool crt_recoverable(std::size_t n, std::size_t m, long long mod) {
 }
 }  // namespace conv_detail
 
+/// 長さ n, m と法 mod で convolution_mod が使う方法を返す。O(1)
 inline ConvRoute convolution_mod_route(std::size_t n, std::size_t m, long long mod) {
   if (!(1 <= mod && mod < (1LL << 31))) ntt_detail::fail("convolution_mod: 法は 1 以上 2^31 未満");
   if (n == 0 || m == 0) return ConvRoute::empty;
@@ -140,6 +143,7 @@ inline std::vector<long long> single_dispatch(const std::vector<long long>& a, c
 }
 }  // namespace conv_detail
 
+/// 任意の法 m（1 <= m < 2^31）で列の積を返す（入力は負でも可）。O(L log L)
 inline std::vector<long long> convolution_mod(const std::vector<long long>& a, const std::vector<long long>& b, long long m = 998244353) {
   using namespace conv_detail;
   const ConvRoute route = convolution_mod_route(a.size(), b.size(), m);  // 法の範囲もここで確認
@@ -182,6 +186,7 @@ inline std::vector<long long> convolution_mod(const std::vector<long long>& a, c
   return res;
 }
 
+/// 複素数列（長さ 2 冪）を FFT する（inverse なら逆変換で 1/n 倍）。O(n log n)
 inline void fft(std::vector<std::complex<double>>& a, bool inverse) {
   const std::size_t n = a.size();
   if (n <= 1) return;
@@ -210,6 +215,7 @@ inline void fft(std::vector<std::complex<double>>& a, bool inverse) {
     for (auto& x : a) x /= static_cast<double>(n);
 }
 
+/// 実数列の積を FFT で返す（誤差あり）。O(L log L)
 inline std::vector<double> convolution_double(const std::vector<double>& a, const std::vector<double>& b) {
   if (a.empty() || b.empty()) return {};
   const std::size_t n = a.size() + b.size() - 1;
@@ -227,6 +233,7 @@ inline std::vector<double> convolution_double(const std::vector<double>& a, cons
   return r;
 }
 
+/// 長さ n の巡回畳み込みを返す（mint は NTT、long long は convolution_ll）。O(n log n)
 template <typename T>
 std::vector<T> cyclic_convolution(const std::vector<T>& a, const std::vector<T>& b) {
   assert(a.size() == b.size());
@@ -239,9 +246,11 @@ std::vector<T> cyclic_convolution(const std::vector<T>& a, const std::vector<T>&
   return r;
 }
 
+/// 係数が 1 つずつ届く 2 列の積を順に求める（オンライン畳み込み）
 template <typename mint = modint998244353>
 struct OnlineConvolution {
   std::vector<mint> a, b, c;
+  /// a_i, b_i を加え、積の i 次の係数を返す。合計 O(n log² n)
   mint push(mint x, mint y) {
     a.push_back(x), b.push_back(y);
     const std::size_t n = a.size() - 1;

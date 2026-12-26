@@ -34,6 +34,7 @@
 
 namespace amentorimaru {
 
+/// lo から幅を倍々に広げ、pred が偽から真に変わる境界を挟む {ng, ok} を返す。O(log 距離) 回の評価
 template <typename T, typename F>
 std::pair<T, T> exponential_search(T lo, F pred) {
   static_assert(std::is_integral<T>::value);
@@ -47,6 +48,7 @@ std::pair<T, T> exponential_search(T lo, F pred) {
   }
 }
 
+/// [l, r] で離散凸な f の最小点 {x, f(x)} を返す。O(log 幅) 回の評価
 template <typename T, typename F>
 auto convex_min(T l, T r, F f) {
   assert(l <= r);
@@ -63,6 +65,7 @@ auto convex_min(T l, T r, F f) {
   return std::make_pair(lo, f(lo));
 }
 
+/// 単峰な実関数の近似最小点を返す（黄金分割探索）。iter + 2 回の評価
 template <typename F>
 double golden_section_min(double l, double r, F f, int iter = 100) {
   const double phi = 0.6180339887498948482;
@@ -82,15 +85,18 @@ double golden_section_min(double l, double r, F f, int iter = 100) {
   return (l + r) / 2;
 }
 
+/// 昇順の v で x 未満の個数を返す。O(log n)
 template <typename T>
 int lower_index(const std::vector<T>& v, const T& x) {
   return static_cast<int>(std::lower_bound(v.begin(), v.end(), x) - v.begin());
 }
+/// 昇順の v で x 以下の個数を返す。O(log n)
 template <typename T>
 int upper_index(const std::vector<T>& v, const T& x) {
   return static_cast<int>(std::upper_bound(v.begin(), v.end(), x) - v.begin());
 }
 
+/// しゃくとり法で各左端 l の最大の右端 r を返す。O(n)
 template <typename CanPush, typename Push, typename Pop>
 std::vector<int> two_pointers(int n, CanPush can_push, Push push, Pop pop) {
   std::vector<int> res(static_cast<std::size_t>(n));
@@ -104,6 +110,7 @@ std::vector<int> two_pointers(int n, CanPush can_push, Push push, Pop pop) {
   return res;
 }
 
+/// 和が target になる部分集合のマスクを返す（n <= 40、無ければ nullopt）。O(n 2^(n/2))
 inline std::optional<std::uint64_t> subset_sum(const std::vector<long long>& a, long long target) {
   const int n = static_cast<int>(a.size());
   assert(n <= 40);
@@ -125,6 +132,7 @@ inline std::optional<std::uint64_t> subset_sum(const std::vector<long long>& a, 
   return std::nullopt;
 }
 
+/// x0 から f を繰り返す列の {周期前の長さ mu, 周期 lambda} を返す。O(mu + lambda) 回の遷移
 template <typename T, typename F>
 std::pair<long long, long long> floyd_cycle(const T& x0, F f) {
   T slow = f(x0), fast = f(f(x0));
@@ -138,6 +146,7 @@ std::pair<long long, long long> floyd_cycle(const T& x0, F f) {
   return {mu, lambda};
 }
 
+/// ダブリング（k 回移動した先と通過した重みの積）
 template <typename T, typename Op>
 struct Doubling {
   int n = 0, LOG = 1;
@@ -146,6 +155,7 @@ struct Doubling {
   Op op;
   T e;
 
+  /// 遷移 next・重み weight・op・単位元 e・最大回数 K で作る。O(n log K)
   Doubling(const std::vector<int>& next, const std::vector<T>& weight, Op op_, T e_, long long K)
       : n(static_cast<int>(next.size())), op(op_), e(e_) {
     assert(next.size() == weight.size() && K >= 0);
@@ -162,6 +172,7 @@ struct Doubling {
     }
   }
 
+  /// v から k 回移動した {状態, 重みの積} を返す。O(log k)
   std::pair<int, T> query(int v, long long k) const {
     assert(0 <= v && v < n && 0 <= k && k < (1LL << LOG));
     T acc = e;

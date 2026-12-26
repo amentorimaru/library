@@ -4,7 +4,7 @@
 // INT-13 有理数（分数）Fraction<T>
 //
 // 分子 num、分母 den > 0 の既約分数。0 は 0/1。T は符号付き整数（int、long long、__int128）。
-// 型の既定（guide/types.md）: T = long long。Fraction(3, 4) のように整数から推論すると long long
+// 型の既定: T = long long。Fraction(3, 4) のように整数から推論すると long long
 // （128 bit の整数からは __int128）。
 //
 // - Fraction(n)、Fraction(n, d)  d != 0。符号は分子へ寄せ、gcd で約分する。O(log)
@@ -59,20 +59,26 @@ template <typename U>
 using deduce_t = std::conditional_t<(sizeof(U) > 8), __int128, long long>;
 }  // namespace fraction_detail
 
+/// 有理数（分母が正の既約分数）。T は int・long long・__int128
 template <typename T = long long>
 struct Fraction {
   static_assert(fraction_detail::signed_int_v<T>, "Fraction<T>: T は符号付き整数");
   using value_type = T;
   using W = fraction_detail::wide_t<T>;
+  /// 分子と分母（den > 0、既約）
   T num = 0, den = 1;
 
+  /// 0 を作る
   constexpr Fraction() = default;
+  /// 整数 n を作る（暗黙変換）。O(1)
   constexpr Fraction(T n) : num(n), den(1) {}  // NOLINT（整数からの暗黙変換）
+  /// n / d（d != 0）を約分して作る。O(log)
   constexpr Fraction(T n, T d) {
     assert(d != 0);
     *this = make(static_cast<W>(n), static_cast<W>(d));
   }
   // num・den を直接書き換えた後に既約・分母正へ戻す
+  /// num・den を直接書き換えた後に既約に戻す。O(log)
   constexpr void normalize() { *this = make(static_cast<W>(num), static_cast<W>(den)); }
 
   // 既約でないかもしれない n / d（d != 0）から作る。結果が T に収まることを assert
@@ -90,21 +96,27 @@ struct Fraction {
     return r;
   }
 
+  /// 逆数を返す（0 は不可）。O(1)
   constexpr Fraction inv() const {
     assert(num != 0);
     return num < 0 ? raw(-den, -num) : raw(den, num);
   }
+  /// 符号 −1 / 0 / 1 を返す。O(1)
   constexpr int sign() const { return num < 0 ? -1 : num > 0 ? 1 : 0; }
+  /// ⌊x⌋ を返す。O(1)
   constexpr T floor() const {
     T q = num / den;
     return (num % den != 0 && num < 0) ? q - 1 : q;
   }
+  /// ⌈x⌉ を返す。O(1)
   constexpr T ceil() const {
     T q = num / den;
     return (num % den != 0 && num > 0) ? q + 1 : q;
   }
   // 最も近い整数（ちょうど半分は大きい側）。⌊x + 1/2⌋
+  /// 最も近い整数（半分は大きい側）を返す。O(1)
   constexpr T round_half_up() const { return (*this + raw(1, 2)).floor(); }
+  /// 浮動小数点型 F に変換する。O(1)
   template <typename F>
   constexpr F to() const {
     return static_cast<F>(num) / static_cast<F>(den);
@@ -115,6 +127,7 @@ struct Fraction {
   constexpr Fraction operator+() const { return *this; }
   constexpr Fraction operator-() const { return raw(-num, den); }
 
+  /// 四則 + − * /（整数と混在可、結果が T に収まらなければ assert）。O(log)
   friend constexpr Fraction operator+(const Fraction& a, const Fraction& b) { return add(a, b, false); }
   friend constexpr Fraction operator-(const Fraction& a, const Fraction& b) { return add(a, b, true); }
   friend constexpr Fraction operator*(const Fraction& a, const Fraction& b) {
@@ -150,6 +163,7 @@ struct Fraction {
     return r;
   }
 
+  /// 比較 == != < <= > >=（丸めない）。O(1)（__int128 は O(log)）
   friend constexpr bool operator==(const Fraction& a, const Fraction& b) { return a.num == b.num && a.den == b.den; }
   friend constexpr bool operator!=(const Fraction& a, const Fraction& b) { return !(a == b); }
   friend constexpr bool operator<(const Fraction& a, const Fraction& b) { return compare(a, b) < 0; }
@@ -157,7 +171,9 @@ struct Fraction {
   friend constexpr bool operator<=(const Fraction& a, const Fraction& b) { return compare(a, b) <= 0; }
   friend constexpr bool operator>=(const Fraction& a, const Fraction& b) { return compare(a, b) >= 0; }
 
+  /// 絶対値を返す。O(1)
   friend constexpr Fraction abs(const Fraction& a) { return a.num < 0 ? -a : a; }
+  /// x^e を返す（e < 0 は逆数のべき）。O(log e)
   friend constexpr Fraction pow(Fraction a, long long e) {
     if (e < 0) a = a.inv(), e = -e;  // e = LLONG_MIN は不可
     Fraction r(1);
@@ -167,11 +183,13 @@ struct Fraction {
     }
     return r;
   }
+  /// (a.num + b.num) / (a.den + b.den) を返す。O(log)
   friend constexpr Fraction mediant(const Fraction& a, const Fraction& b) {
     return make(static_cast<W>(a.num) + static_cast<W>(b.num), static_cast<W>(a.den) + static_cast<W>(b.den));
   }
 
   // -1 / 0 / 1
+  /// a と b を比べて −1 / 0 / 1 を返す。O(1)（__int128 は O(log)）
   friend constexpr int compare(const Fraction& a, const Fraction& b) {
     if constexpr (sizeof(T) <= 8) {
       const W l = static_cast<W>(a.num) * b.den, r = static_cast<W>(b.num) * a.den;
@@ -181,12 +199,15 @@ struct Fraction {
     }
   }
 
+  /// "n/d" の文字列を返す（omit_one なら den = 1 で "n"）
   friend std::string to_string(const Fraction& a, bool omit_one = false) {
     std::string s = int_to_string(a.num);
     if (!omit_one || a.den != 1) s += '/' + int_to_string(a.den);
     return s;
   }
+  /// "n/d" 形式で書く
   friend std::ostream& operator<<(std::ostream& os, const Fraction& a) { return os << to_string(a); }
+  /// "n" か "n/d" の 1 語を読む
   friend std::istream& operator>>(std::istream& is, Fraction& a) {
     std::string s;
     if (!(is >> s)) return is;
