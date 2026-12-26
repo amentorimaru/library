@@ -9,6 +9,10 @@ FLAGS="$STD -Wall -Wextra -Wconversion -Wshadow -Werror -O2 -fsanitize=address,u
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 
+# API リファレンス（REFERENCE.md）がヘッダの宣言と一致しているか
+python3 scripts/gen_reference.py --check
+echo "reference: up to date"
+
 headers=$(find cpp/include -name '*.hpp' | sort)
 : > "$out/all.cpp"
 for h in $headers; do
