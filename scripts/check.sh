@@ -9,7 +9,7 @@ FLAGS="$STD -Wall -Wextra -Wconversion -Wshadow -Werror -O2 -fsanitize=address,u
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 
-# API リファレンス（REFERENCE.md）がヘッダの宣言と一致しているか
+# API リファレンス（reference/）がヘッダの宣言と一致しているか
 python3 scripts/gen_reference.py --check
 echo "reference: up to date"
 
@@ -27,7 +27,7 @@ printf 'int main() {}\n' >> "$out/all.cpp"
 $CXX $FLAGS "$out/all.cpp" "$out/tu_b.cpp" -o "$out/tu"
 "$out/tu"
 echo "double include / two TUs: ok"
-# 単一法 NTT だけを include した展開に 3 素数 CRT と実数 FFT が入らないこと（NEXT.md 第2回 7b。前処理後にコメントは残らない）
+# 単一法 NTT だけを include した展開に 3 素数 CRT と実数 FFT が入らないこと（前処理後にコメントは残らない）
 printf '#include "%s"\nint main() {}\n' "$PWD/cpp/include/math/ntt.hpp" > "$out/ntt_only.cpp"
 if $CXX $STD -E -P "$out/ntt_only.cpp" | grep -E 'crt3|Garner|convolution_ll|std::complex|fft\(' > /dev/null; then
   echo "ntt.hpp の展開に CRT か FFT が含まれる" >&2

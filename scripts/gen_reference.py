@@ -1,10 +1,13 @@
-"""cpp/include のヘッダから API リファレンス（REFERENCE.md）を生成する。
+"""cpp/include のヘッダから API リファレンス（reference/ 以下、分野ごとに 1 ファイル）を生成する。
 
-各ヘッダについて include 先・名前空間・公開されている型と関数の宣言（引数つき）を並べる。
-内部用（名前空間名に detail を含むもの、private / protected、名前が _ で始まるもの）は載せない。
+各ヘッダについて include 先・名前空間・宣言（引数つき）と説明を並べる。説明は宣言の直前の行に
+「/// 何をする。計算量」と書く。説明のある宣言だけを載せる（内部用の関数やメンバは書かなければ載らない）。
+detail を含む名前空間、private / protected、名前が _ で始まるものは対象外。
 
-  python3 scripts/gen_reference.py          # REFERENCE.md を書き出す
-  python3 scripts/gen_reference.py --check  # 生成結果と REFERENCE.md が違えば失敗（check.sh 用）
+  python3 scripts/gen_reference.py                  # reference/ を書き出す
+  python3 scripts/gen_reference.py --check          # 生成結果と違えば失敗（check.sh 用）
+  python3 scripts/gen_reference.py --missing        # 説明の無い公開宣言
+  python3 scripts/gen_reference.py --dump math/fraction.hpp
 """
 import argparse
 import re
@@ -13,7 +16,7 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 inc = root / "cpp" / "include"
-out_path = root / "REFERENCE.md"
+out_dir = root / "reference"
 
 GENRE = [
     ("base", "基盤"),
@@ -36,6 +39,11 @@ GENRE = [
 ]
 
 
+LIT_CHARS = "{};()<>,\n"
+LIT_HIDE = {ord(ch): 0xE000 + k for k, ch in enumerate(LIT_CHARS)}
+LIT_SHOW = {0xE000 + k: ch for k, ch in enumerate(LIT_CHARS)}
+
+
 def strip_code(src: str) -> str:
     """コメント・文字列リテラルの中身・プリプロセッサ行を除く（波括弧の対応を取るため）。"""
     res = []
@@ -55,9 +63,9 @@ def strip_code(src: str) -> str:
                         break
                     cont = src[i:k].rstrip().endswith("\\")
                     i = k + 1
+                    res.append("\n")
                     if not cont:
                         break
-                res.append("\n")
                 continue
         line_start = False
         if src.startswith("//", i):
@@ -66,8 +74,9 @@ def strip_code(src: str) -> str:
             continue
         if src.startswith("/*", i):
             k = src.find("*/", i + 2)
-            i = n if k == -1 else k + 2
-            res.append(" ")
+            k = n if k == -1 else k + 2
+            res.append(" " + "\n" * src.count("\n", i, k))  # 行番号を保つ
+            i = k
             continue
         if c == "R" and src.startswith('R"', i):
             m = re.match(r'R"([^(]*)\(', src[i:])
@@ -85,7 +94,8 @@ def strip_code(src: str) -> str:
             j = i + 1
             while j < n and src[j] != c:
                 j += 2 if src[j] == "\\" else 1
-            res.append(c + c)
+            # 中身は残し、区切りに使う記号だけを私用領域の文字に置き換える（norm で戻す）
+            res.append(c + src[i + 1 : j].translate(LIT_HIDE) + c)
             i = j + 1
             continue
         res.append(c)
@@ -167,9 +177,10 @@ def is_function(s: str) -> bool:
 
 
 class Entry:
-    def __init__(self, kind, sig, name):
-        self.kind, self.sig, self.name = kind, sig, name
+    def __init__(self, kind, sig, name, line=0):
+        self.kind, self.sig, self.name, self.line = kind, sig, name, line
         self.members = []
+        self.doc = ""
 
 
 def name_of_function(sig: str) -> str:
@@ -179,8 +190,20 @@ def name_of_function(sig: str) -> str:
     return m.group(1) if m else head
 
 
+def doc_above(orig, line):
+    """宣言の直前の行に続く「/// 説明」を集める。"""
+    docs = []
+    k = line - 2
+    while 0 <= k < len(orig) and orig[k].strip().startswith("///"):
+        docs.append(orig[k].strip()[3:].strip())
+        k -= 1
+    return " ".join(reversed(docs))
+
+
 def parse(path: Path):
-    src = strip_code(path.read_text())
+    raw = path.read_text()
+    orig = raw.splitlines()
+    src = strip_code(raw)
     entries = []  # トップレベル（名前空間直下）
     stack = []  # 各要素 (kind, name, entry, access)
     buf = []
@@ -219,18 +242,41 @@ def parse(path: Path):
             text = text[m.end():]
 
     def add(entry):
+        entry.line = cur_line[0]
+        entry.doc = doc_above(orig, entry.line)
         cls = current_class()
         if cls is not None:
             cls.members.append(entry)
         else:
             entries.append((ns_path(), entry))
 
-    for ch in src:
-        if ch not in "{};":
+    pos = []  # buf の各文字の位置
+    cur_line = [0]
+
+    def line_of(text_full, text_rest, positions):
+        off = len(text_full) - len(text_rest)
+        while off < len(text_full) and text_full[off].isspace():
+            off += 1
+        if off >= len(positions):
+            return 0
+        return src.count("\n", 0, positions[off]) + 1
+
+    paren = 0  # buf 内の丸括弧の深さ（引数の既定値 Cmp{} などの波括弧を区切りにしない）
+    for at, ch in enumerate(src):
+        if ch == "(":
+            paren += 1
+        elif ch == ")":
+            paren = max(0, paren - 1)
+        if ch not in "{};" or (paren > 0 and not (stack and stack[-1][0] in ("body", "other", "enum"))):
             buf.append(ch)
+            pos.append(at)
             continue
+        paren = 0
         text = "".join(buf)
+        full = text
         buf = []
+        saved_pos = pos
+        pos = []
         if stack and stack[-1][0] == "enum":  # 列挙子を集める
             if ch == "}":
                 e = stack.pop()[2]
@@ -239,6 +285,7 @@ def parse(path: Path):
                     e.sig += " { " + vals + " }"
             else:
                 buf.append(text + ch)
+                pos = saved_pos + [at]
             continue
         if stack and stack[-1][0] in ("body", "other"):
             if ch == "{":
@@ -247,6 +294,7 @@ def parse(path: Path):
                 stack.pop()
             continue
         text = take_access(text)
+        cur_line[0] = line_of(full, text, saved_pos)
         head = re.sub(r"\s+", " ", text).strip()
         if ch == "}":
             if stack:
@@ -305,8 +353,15 @@ def parse(path: Path):
         elif current_class() is not None and not head.startswith(("static_assert", "friend", "using")):
             # 公開データメンバ・定数
             add(Entry("field", clean_sig(head), ""))
-        elif current_class() is None and re.match(r"^(inline\s+)?(constexpr|const)\b", head):
+        elif current_class() is None and re.match(r"^((inline\s+)?(constexpr|const)\b|inline\s+[A-Za-z_])", head):
             add(Entry("const", clean_sig(head), ""))
+    # 説明付きのマクロ（/// の直後の #define）
+    for k, line in enumerate(orig):
+        m = re.match(r"\s*#\s*define\s+([A-Za-z_]\w*(\([^)]*\))?)", line)
+        if m and k > 0 and orig[k - 1].strip().startswith("///"):
+            e = Entry("macro", m.group(1), m.group(1).split("(")[0], k + 1)
+            e.doc = doc_above(orig, k + 1)
+            entries.append(("amentorimaru", e))
     return entries
 
 
@@ -319,113 +374,144 @@ def doc_title(path: Path) -> str:
     return ""
 
 
-def render() -> str:
-    out = []
-    out.append("# API リファレンス\n")
-    out.append("`scripts/gen_reference.py` がヘッダの宣言から生成する（手で編集しない）。各ヘッダの include 先、名前空間、公開されている型・関数の宣言を並べる。")
-    out.append("説明・計算量・制約は各ヘッダ冒頭のコメントにある。使い道から探すときは [問題から引くガイド](guide/README.md)。\n")
-    out.append("- include は `cpp/include` をインクルードパスに入れた形（`-I cpp/include`）で書く。")
-    out.append("- 名前空間はすべて `amentorimaru` の中にある。表の「名前空間」はその中の位置（例 `amentorimaru::stern_brocot`）。")
-    out.append("- `inline`・`constexpr`・`noexcept` は省いて載せる。内部用（`*detail*` 名前空間、private）は載せない。\n")
-    headers = sorted(inc.rglob("*.hpp"))
+def collect():
+    """{分野: [(相対パス, 見出し, [(名前空間, Entry)])]}"""
     by_dir = {}
-    for h in headers:
-        by_dir.setdefault(h.relative_to(inc).parts[0], []).append(h)
-    order = [g for g, _ in GENRE if g in by_dir] + sorted(d for d in by_dir if d not in dict(GENRE))
-    names = dict(GENRE)
-    # 目次
-    out.append("## 目次\n")
-    for d in order:
-        links = []
-        for h in by_dir[d]:
-            rel = h.relative_to(inc).as_posix()
-            links.append(f"[{h.stem}](#{anchor(rel)})")
-        out.append(f"- **{names.get(d, d)}**（`{d}/`）: " + "、".join(links))
-    out.append("")
-    for d in order:
-        out.append(f"## {names.get(d, d)}\n")
-        for h in by_dir[d]:
-            rel = h.relative_to(inc).as_posix()
-            out.append(f'<a id="{anchor(rel)}"></a>\n')
-            out.append(f"### {rel}\n")
-            title = doc_title(h)
-            if title:
-                out.append(f"{title}\n")
-            out.append(f'```cpp\n#include "{rel}"\n```\n')
-            entries = parse(h)
-            if not entries:
-                out.append("（公開宣言なし。ほかのヘッダから使う内部ヘッダ）\n")
-                continue
-            groups = {}
-            for ns, e in entries:
-                groups.setdefault(ns, []).append(e)
-            for ns, es in groups.items():
-                if len(groups) > 1 or ns != "amentorimaru":
-                    out.append(f"名前空間 `{ns}`\n")
-                lines = []
-                for e in es:
-                    if e.kind == "class":
-                        lines.append(f"- **{e.name}**　`{e.sig}`")
-                        lines.extend(render_members(e.members, "  "))
-                    elif e.kind == "alias":
-                        lines.append(f"- 別名　`{e.sig}`")
-                    elif e.kind == "enum":
-                        lines.append(f"- 列挙　`{e.sig}`")
-                    elif e.kind == "const":
-                        lines.append(f"- 定数　`{e.sig}`")
-                    else:
-                        lines.append(f"- `{e.sig}`")
-                out.extend(lines)
-                out.append("")
-    return "\n".join(out).rstrip() + "\n"
+    for h in sorted(inc.rglob("*.hpp")):
+        rel = h.relative_to(inc).as_posix()
+        by_dir.setdefault(h.relative_to(inc).parts[0], []).append((rel, doc_title(h), parse(h)))
+    order = [d for d, _ in GENRE if d in by_dir] + sorted(d for d in by_dir if d not in dict(GENRE))
+    return order, by_dir
 
 
-def render_members(members, ind):
-    """メンバを並べる。演算子は記号だけを 1 行にまとめ、friend は「非メンバ」として示す。"""
-    lines, ops = [], []
-    for m in members:
-        if m.kind in ("field", "alias") and "detail::" in m.sig:
-            continue  # 内部状態
-        if m.kind == "func" and m.name.startswith("operator") and re.match(r"operator[^\w\s]", m.name):
-            sym = m.name[len("operator"):]
-            if sym == "()" or sym == "[]":
-                lines.append(f"{ind}- `{m.sig.removeprefix('friend ')}`")
-                continue
-            if sym in ("++", "--") and "(int)" in m.sig:
-                sym = "後置" + sym
-            if sym not in ops:
-                ops.append(sym)
+def shown(e) -> bool:
+    """説明（///）のある宣言と、説明のある要素を含む型だけを載せる。"""
+    if e.sig.count("(") != e.sig.count(")") or e.sig.startswith((",", ")")):
+        return False  # 初期化子の波括弧などで切れた断片
+    return bool(e.doc) or (e.kind == "class" and any(shown(m) for m in e.members))
+
+
+def item(sig: str, doc: str, ind: str, label: str = "") -> str:
+    sig = sig.translate(LIT_SHOW)
+    s = f"{ind}- {label}`{sig}`"
+    return s + (f"<br>{doc}" if doc else "")
+
+
+def render_entries(es, ind=""):
+    lines = []
+    for e in es:
+        if not shown(e):
             continue
-        if m.kind == "class":
-            lines.append(f"{ind}- **{m.name}**　`{m.sig}`")
-            lines.extend(render_members(m.members, ind + "  "))
-            continue
-        sig = m.sig
-        if sig.startswith("friend "):
-            lines.append(f"{ind}- 非メンバ　`{sig[len('friend '):]}`")
+        if e.kind == "class":
+            lines.append(item(e.sig, e.doc, ind, f"**{e.name}**　"))
+            lines.extend(render_entries(e.members, ind + "  "))
         else:
-            lines.append(f"{ind}- `{sig}`")
-    if ops:
-        lines.append(f"{ind}- 演算子　" + " ".join(f"`{o}`" for o in ops))
+            label = {"alias": "別名　", "enum": "列挙　", "const": "変数　", "field": "メンバ　", "macro": "マクロ　"}.get(e.kind, "")
+            sig = e.sig
+            if sig.startswith("friend "):
+                sig, label = sig[len("friend "):], "非メンバ　"
+            lines.append(item(sig, e.doc, ind, label))
     return lines
 
 
+HEAD_NOTE = [
+    "- include は `cpp/include` をインクルードパスに入れた形（`-I cpp/include`）で書く。",
+    "- 名前空間はすべて `amentorimaru`。その中の名前空間に入っているものは見出しの下に示す。",
+    "- 宣言は `inline`・`constexpr`・`noexcept` を省いて載せる。n は要素数などの大きさ。",
+]
+
+
+def render_genre(d, items):
+    out = [f"# {dict(GENRE).get(d, d)}（`{d}/`）\n", "[目次に戻る](README.md)\n"]
+    out.extend(HEAD_NOTE)
+    out.append("")
+    for rel, title, entries in items:
+        out.append(f"## {rel}\n")
+        if title:
+            out.append(f"{title}\n")
+        out.append(f'```cpp\n#include "{rel}"\n```\n')
+        groups = {}
+        for ns, e in entries:
+            groups.setdefault(ns, []).append(e)
+        any_line = False
+        for ns, es in groups.items():
+            lines = render_entries(es)
+            if not lines:
+                continue
+            if ns != "amentorimaru":
+                out.append(f"名前空間 `{ns}`\n")
+            out.extend(lines)
+            out.append("")
+            any_line = True
+        if not any_line:
+            out.append("（直接使う宣言なし。ほかのヘッダが内部で使う）\n")
+    return "\n".join(out).rstrip() + "\n"
+
+
+def render_index(order, by_dir):
+    out = ["# API リファレンス\n"]
+    out.append("`scripts/gen_reference.py` がヘッダから生成する（手で編集しない）。各宣言の説明は、ヘッダ内で宣言の直前にある `/// 説明。計算量` の行。\n")
+    out.append("| 分野 | ヘッダ |")
+    out.append("|---|---|")
+    for d in order:
+        hs = "、".join(f"[{Path(rel).stem}]({d}.md#{anchor(rel)})" for rel, _, _ in by_dir[d])
+        out.append(f"| [{dict(GENRE).get(d, d)}]({d}.md) | {hs} |")
+    return "\n".join(out) + "\n"
+
+
 def anchor(rel: str) -> str:
-    return "ref-" + re.sub(r"[^a-z0-9]+", "-", rel.lower()).strip("-")
+    """GitHub の見出しアンカー（## data_structure/segtree.hpp → data_structuresegtreehpp）。"""
+    return re.sub(r"[^\w\- ]", "", rel.lower()).replace(" ", "-")
+
+
+def outputs():
+    order, by_dir = collect()
+    files = {"README.md": render_index(order, by_dir)}
+    for d in order:
+        files[f"{d}.md"] = render_genre(d, by_dir[d])
+    return files, order, by_dir
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--check", action="store_true")
+    ap.add_argument("--check", action="store_true", help="reference/ が生成結果と一致するか調べる")
+    ap.add_argument("--missing", action="store_true", help="説明（///）の無い公開宣言を一覧する")
+    ap.add_argument("--dump", metavar="HEADER", help="ヘッダの全公開宣言を「行番号 説明有無 宣言」で出す")
     a = ap.parse_args()
-    text = render()
+    if a.dump:
+        def walk(e, ind):
+            print(f"{e.line:5d} {'*' if e.doc else ' '} {ind}{e.sig}")
+            for m in e.members:
+                walk(m, ind + "  ")
+        for _, e in parse(inc / a.dump):
+            walk(e, "")
+        return
+    files, order, by_dir = outputs()
+    if a.missing:
+        def walk2(rel, e):
+            if not e.doc and e.kind != "class":
+                print(f"{rel}:{e.line}: {e.sig}")
+            for m in e.members:
+                walk2(rel, m)
+        for d in order:
+            for rel, _, entries in by_dir[d]:
+                for _, e in entries:
+                    walk2(rel, e)
+        return
     if a.check:
-        if not out_path.exists() or out_path.read_text() != text:
-            print("REFERENCE.md が古い。python3 scripts/gen_reference.py で再生成する", file=sys.stderr)
+        ok = out_dir.is_dir() and {p.name for p in out_dir.glob("*.md")} == set(files)
+        ok = ok and all((out_dir / n).read_text() == t for n, t in files.items())
+        if not ok:
+            print("reference/ が古い。python3 scripts/gen_reference.py で再生成する", file=sys.stderr)
             sys.exit(1)
         return
-    out_path.write_text(text)
-    print(f"wrote {out_path.relative_to(root)}")
+    out_dir.mkdir(exist_ok=True)
+    for p in out_dir.glob("*.md"):
+        if p.name not in files:
+            p.unlink()
+    for n, t in files.items():
+        (out_dir / n).write_text(t)
+    print(f"wrote {len(files)} files to {out_dir.relative_to(root)}/")
 
 
 if __name__ == "__main__":

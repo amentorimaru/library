@@ -1,10 +1,6 @@
 # amentorimaru/library
 
-**[API リファレンス](REFERENCE.md)**：ヘッダごとに include 先・名前空間・型と関数の宣言（引数つき）を並べた一覧。ヘッダから自動生成する（`python3 scripts/gen_reference.py`、古いと `check.sh` が失敗する）。各関数の説明・計算量は各ヘッダ冒頭のコメントにある。
-
-[使い方・入出力・計算量ガイド](guide/README.md) には、問題の条件から選ぶ早見表と具体例があります。
-
-実装担当は [第2回の実装指示書](NEXT.md) を参照。初回の [機能一覧](LIST.md) と [開発計画](PLAN.md) も参照できます。
+**[API リファレンス](reference/README.md)**：分野別のページに、ヘッダごとの include 先・名前空間・宣言（引数つき）と「何をするか・計算量」の一言を並べる。ヘッダ内の `/// 説明。計算量` 行から自動生成する（`python3 scripts/gen_reference.py`、古いと `check.sh` が失敗する）。
 
 ## 検証
 
