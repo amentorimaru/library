@@ -1,0 +1,18 @@
+#define PROBLEM "https://judge.yosupo.jp/problem/static_range_frequency"
+#include <cstdio>
+#include <vector>
+
+#include "../../cpp/include/data_structure/wavelet.hpp"
+
+int main() {
+  int n, q;
+  if (std::scanf("%d %d", &n, &q) != 2) return 1;
+  std::vector<int> a(static_cast<std::size_t>(n));
+  for (auto& x : a) if (std::scanf("%d", &x) != 1) return 1;
+  amentorimaru::RangeFrequency<int> f(a);
+  while (q--) {
+    int l, r, x;
+    if (std::scanf("%d %d %d", &l, &r, &x) != 3) return 1;
+    std::printf("%d\n", f.count(l, r, x));
+  }
+}
