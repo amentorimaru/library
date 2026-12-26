@@ -1,22 +1,27 @@
 #pragma once
-// seed決定、Nyaanさんコピペ
+// BEGIN https://github.com/amentorimaru/library/blob/main/cpp/include/random/seed.hpp
+
+// RNG-01 固定 seed・可変 seed の切替
+// LOCAL_TEST が定義され RANDOMIZED_SEED が未定義なら固定 seed、それ以外は時計由来の seed。
+// 参考: Nyaan's Library (https://github.com/NyaanNyaan/library, CC0)
 
 #include <chrono>
-using namespace std;
-namespace amentorimaru{
+
+namespace amentorimaru {
 namespace internal {
-unsigned long long non_deterministic_seed() {
-  unsigned long long m = chrono::duration_cast<chrono::nanoseconds>(chrono::system_clock::now().time_since_epoch()).count();
+
+inline unsigned long long non_deterministic_seed() {
+  unsigned long long m = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                             std::chrono::system_clock::now().time_since_epoch())
+                             .count();
   m ^= 9845834732710364265uLL;
   m ^= m << 24, m ^= m >> 31, m ^= m << 35;
-  return m;
+  return m ? m : 88172645463325252uLL;  // xorshift の状態 0 を避ける
 }
-unsigned long long deterministic_seed() { return 88172645463325252UL; }
 
-// 64 bit の seed 値を生成 (手元では seed 固定)
-// 連続で呼び出すと同じ値が何度も返ってくるので注意
-// #define RANDOMIZED_SEED するとシードがランダムになる
-unsigned long long seed() {
+inline unsigned long long deterministic_seed() { return 88172645463325252uLL; }
+
+inline unsigned long long seed() {
 #if defined(LOCAL_TEST) && !defined(RANDOMIZED_SEED)
   return deterministic_seed();
 #else
@@ -24,5 +29,6 @@ unsigned long long seed() {
 #endif
 }
 
-}  // namespace 
-}
+}  // namespace internal
+}  // namespace amentorimaru
+// END cpp/include/random/seed.hpp
