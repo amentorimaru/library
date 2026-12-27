@@ -14,7 +14,7 @@
 // - PersistentStack<T> s  版 0 は空。push(ver, x)・pop(ver) は新しい版、top(ver)、empty(ver)、size(ver)。O(1)
 // - PersistentQueue<T> q  版 0 は空。push(ver, x)・pop(ver) は新しい版、front(ver)、size(ver)。
 //   追加の木と祖先表で O(log q)
-// - DynamicBitset b(n)  test / set / reset / flip、&= |= ^= <<= >>=、~、count、any、find_first、find_next(i)（i より後）、
+// - DynamicBitset b(n)  test / set / reset / flip、b[i]（非 const は 1 ビットの reference、const は bool）、&= |= ^= <<= >>=、~、count、any、find_first、find_next(i)（i より後）、
 //   resize。演算 O(⌈n / 64⌉)（長さが異なる二項演算は assert）
 // - BinaryTrie<B = 30> t  [0, 2^B) の多重集合。insert(x, k = 1)、erase(x, k = 1)、count(x)、size()、
 //   xor_all(v)（全要素を x ^ v に置き換える、O(1)）、min_xor(v)・max_xor(v)（min / max (a ^ v)、非空）、kth(k)（0 始まり）、
@@ -549,6 +549,44 @@ struct DynamicBitset {
   void reset(std::size_t i) { set(i, false); }
   /// ビット i を反転する。O(1)
   void flip(std::size_t i) { w[i >> 6] ^= std::uint64_t{1} << (i & 63); }
+
+  /// 1 ビットを参照する代理オブジェクト（bool へ変換でき、bool や別のビットを代入できる）
+  class reference {
+    std::uint64_t* p;
+    std::uint64_t m;
+
+   public:
+    reference(std::uint64_t* p_, std::size_t i) : p(p_ + (i >> 6)), m(std::uint64_t{1} << (i & 63)) {}
+    reference(const reference&) = default;
+    /// 参照先のビットを返す。O(1)
+    operator bool() const { return (*p & m) != 0; }  // NOLINT（bool への暗黙変換）
+    /// 参照先のビットを v にする。O(1)
+    reference& operator=(bool v) {
+      if (v) *p |= m;
+      else *p &= ~m;
+      return *this;
+    }
+    // 右辺のビットの値を書く（参照先は付け替えない）
+    reference& operator=(const reference& o) { return *this = static_cast<bool>(o); }
+    reference& operator^=(bool v) { return *this = static_cast<bool>(*this) != v; }
+    reference& operator|=(bool v) { return *this = static_cast<bool>(*this) || v; }
+    reference& operator&=(bool v) { return *this = static_cast<bool>(*this) && v; }
+    /// 参照先のビットを反転する。O(1)
+    reference& flip() {
+      *p ^= m;
+      return *this;
+    }
+    bool operator~() const { return !static_cast<bool>(*this); }
+  };
+  /// ビット i を読み書きする（0 ≤ i < size()）。非 const は reference、const は bool を返す。O(1)
+  reference operator[](std::size_t i) {
+    assert(i < n);
+    return reference(w.data(), i);
+  }
+  bool operator[](std::size_t i) const {
+    assert(i < n);
+    return test(i);
+  }
   /// ビットごとの演算 & | ^ ~ << >>（と複合代入）。O(n / 64)
   DynamicBitset& operator&=(const DynamicBitset& o) {
     assert(n == o.n);

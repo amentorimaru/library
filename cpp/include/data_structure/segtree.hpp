@@ -10,18 +10,27 @@
 //   例 SegTree seg(v, [](int a, int b) { return std::min(a, b); }, INT_MAX)
 // - LazySegTree seg(n or v, op, e, mapping, composition, id)  mapping(f, x) は作用 f を値 x に、
 //   composition(f, g) は「g の後に f」を返す。apply(l, r, f)、apply(i, f) と SegTree の操作。各 O(log n)
-// - RangeAddMin<T>（SEG-05）  add(l, r, x)、min(l, r)、set(i, x)、get(i)。初期値は 0 か v
+// - MinSegTree<T> / MaxSegTree<T> / SumSegTree<T>（SEG-04 のプリセット）  set(i, x)、add(i, x)、get(i)、
+//   min(l, r)・argmin(l, r)（最も左の位置）/ max(l, r)・argmax(l, r) / sum(l, r)。max_right・min_left もそのまま使える。
+//   単位元は省略可（min は T の最大値、max は T の最小値）。(n) か列 v から作る
+// - LazySegTree の max_right(l, pred)・min_left(r, pred) も SegTree と同じ意味で使える
+// - RangeAddMin<T>（SEG-05）  add(l, r, x)、min(l, r)、set(i, x)、get(i)。初期値は 0 か v。inf は省略可
+// - RangeAddMax<T>・RangeAddSum<T>  add(l, r, x) と max(l, r)・sum(l, r)、set、get
+// - RangeAssignMin<T>・RangeAssignMax<T>  assign(l, r, x) と min(l, r)・max(l, r)、set、get
 // - RangeAssignSum<T>（SEG-06）  assign(l, r, x)、sum(l, r)、get(i)
-// - RangeAffineSum<T>（SEG-07）  affine(l, r, a, b) で各値を a x + b に、sum(l, r)、get(i)
+// - RangeAffineSum<T>（SEG-07）  affine(l, r, a, b) で各値を a x + b に、add(l, r, x)・assign(l, r, x) も（区間加算と代入の混在）、
+//   sum(l, r)、set(i, x)、get(i)
 //   どちらも (n) か列 v から作る。v の要素型 U は集計型 T と異なってよく、葉を作るときに T へ変換する。
 //   型を省略して列から作ると T = default_sum_t<U>（整数は 64 bit。vector<int> なら long long）
 // - DualSegTree seg(n, composition, id)  apply(l, r, f) と、位置 i にかかった作用の合成 get(i)。
 //   作用は後から加えたものが外側（composition(新, 旧)）。各 O(log n)
 // - SparseTable st(v, op)  op は結合的かつ冪等（min、max、gcd など）。prod(l, r) は l < r。構築 O(n log n)、質問 O(1)
-// 型の既定: RangeAddMin・RangeAssignSum・RangeAffineSum の T を省略すると long long。
+// 型の既定: 各プリセットの T を省略すると long long。列から作ると和・加算を含むものは default_sum_t<U>（vector<int> → long long）、
+// min・max・代入だけのもの（MinSegTree・MaxSegTree・RangeAssignMin・RangeAssignMax）は要素型のまま。
 
 #include <cassert>
 #include <cstddef>
+#include <limits>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -218,12 +227,65 @@ struct LazySegTree {
       if (((r >> i) << i) != r) update((r - 1) >> i);
     }
   }
+  /// pred(prod(l, r)) が真となる最大の r を返す（pred(e) は真）。O(log n)
+  template <typename G>
+  int max_right(int l, G pred) {
+    assert(0 <= l && l <= n && pred(e));
+    if (l == n) return n;
+    l += size;
+    for (int i = log; i >= 1; i--) push(l >> i);
+    S sm = e;
+    do {
+      while (l % 2 == 0) l >>= 1;
+      if (!pred(op(sm, d[static_cast<std::size_t>(l)]))) {
+        while (l < size) {
+          push(l);
+          l = 2 * l;
+          if (pred(op(sm, d[static_cast<std::size_t>(l)]))) sm = op(sm, d[static_cast<std::size_t>(l++)]);
+        }
+        return l - size;
+      }
+      sm = op(sm, d[static_cast<std::size_t>(l++)]);
+    } while ((l & -l) != l);
+    return n;
+  }
+  /// pred(prod(l, r)) が真となる最小の l を返す（pred(e) は真）。O(log n)
+  template <typename G>
+  int min_left(int r, G pred) {
+    assert(0 <= r && r <= n && pred(e));
+    if (r == 0) return 0;
+    r += size;
+    for (int i = log; i >= 1; i--) push((r - 1) >> i);
+    S sm = e;
+    do {
+      r--;
+      while (r > 1 && (r % 2)) r >>= 1;
+      if (!pred(op(d[static_cast<std::size_t>(r)], sm))) {
+        while (r < size) {
+          push(r);
+          r = 2 * r + 1;
+          if (pred(op(d[static_cast<std::size_t>(r)], sm))) sm = op(d[static_cast<std::size_t>(r--)], sm);
+        }
+        return r + 1 - size;
+      }
+      sm = op(d[static_cast<std::size_t>(r)], sm);
+    } while ((r & -r) != r);
+    return 0;
+  }
 };
 
 namespace detail {
 template <typename T>
 struct MinOp {
   T operator()(const T& a, const T& b) const { return b < a ? b : a; }
+};
+template <typename T>
+struct MaxOp {
+  T operator()(const T& a, const T& b) const { return a < b ? b : a; }
+};
+template <typename T>
+struct SumOp {
+  T operator()(const T& a, const T& b) const { return a + b; }
 };
 template <typename T>
 struct AddMap {
@@ -256,6 +318,15 @@ struct AssignComp {
   Assign<T> operator()(const Assign<T>& f, const Assign<T>& g) const { return f.has ? f : g; }
 };
 template <typename T>
+struct AddSumMap {
+  SumLen<T> operator()(const T& f, const SumLen<T>& s) const { return {s.sum + f * static_cast<T>(s.len), s.len}; }
+};
+// 区間代入（has が偽なら恒等）を min・max の値へ
+template <typename T>
+struct AssignValMap {
+  T operator()(const Assign<T>& f, const T& x) const { return f.has ? f.x : x; }
+};
+template <typename T>
 struct Affine {
   T a, b;
 };
@@ -276,19 +347,173 @@ std::vector<SumLen<T>> with_len(const std::vector<U>& v) {
 }
 }  // namespace detail
 
+// 一点更新のプリセット（区間 min・max・和）。Base は SegTree そのもの（max_right などもそのまま使える）
+template <typename T, typename Op>
+struct PresetSeg : SegTree<T, Op> {
+  using SegTree<T, Op>::SegTree;
+  /// a[i] に x を加える。O(log n)
+  void add(int i, T x) { this->set(i, this->get(i) + x); }
+};
+
+/// 一点更新・区間最小（空区間は inf、省略時は T の最大値）
+template <typename T = long long>
+struct MinSegTree : PresetSeg<T, detail::MinOp<T>> {
+  using Base = PresetSeg<T, detail::MinOp<T>>;
+  /// 列 v から作る。O(n)
+  explicit MinSegTree(const std::vector<T>& v, T inf = std::numeric_limits<T>::max()) : Base(v, detail::MinOp<T>(), inf) {}
+  /// 長さ n を inf で埋めて作る。O(n)
+  explicit MinSegTree(int n_, T inf = std::numeric_limits<T>::max()) : Base(n_, detail::MinOp<T>(), inf) {}
+  /// [l, r) の最小値を返す（空なら inf）。O(log n)
+  T min(int l, int r) const { return this->prod(l, r); }
+  /// [l, r) で最小値をとる最も左の位置を返す（l < r）。O(log n)
+  int argmin(int l, int r) const {
+    assert(l < r);
+    const T m = min(l, r);
+    if (!(m < this->e)) return l;  // すべて inf なら左端
+    return this->max_right(l, [&](const T& v) { return m < v; });
+  }
+};
+/// 一点更新・区間最大（空区間は minus_inf、省略時は T の最小値）
+template <typename T = long long>
+struct MaxSegTree : PresetSeg<T, detail::MaxOp<T>> {
+  using Base = PresetSeg<T, detail::MaxOp<T>>;
+  /// 列 v から作る。O(n)
+  explicit MaxSegTree(const std::vector<T>& v, T minus_inf = std::numeric_limits<T>::lowest()) : Base(v, detail::MaxOp<T>(), minus_inf) {}
+  /// 長さ n を minus_inf で埋めて作る。O(n)
+  explicit MaxSegTree(int n_, T minus_inf = std::numeric_limits<T>::lowest()) : Base(n_, detail::MaxOp<T>(), minus_inf) {}
+  /// [l, r) の最大値を返す（空なら minus_inf）。O(log n)
+  T max(int l, int r) const { return this->prod(l, r); }
+  /// [l, r) で最大値をとる最も左の位置を返す（l < r）。O(log n)
+  int argmax(int l, int r) const {
+    assert(l < r);
+    const T m = max(l, r);
+    if (!(this->e < m)) return l;  // すべて minus_inf なら左端
+    return this->max_right(l, [&](const T& v) { return v < m; });
+  }
+};
+/// 一点更新・区間和
+template <typename T = long long>
+struct SumSegTree : PresetSeg<T, detail::SumOp<T>> {
+  using Base = PresetSeg<T, detail::SumOp<T>>;
+  /// 列 v から作る。O(n)
+  explicit SumSegTree(const std::vector<T>& v) : Base(v, detail::SumOp<T>(), T(0)) {}
+  /// 要素型の違う列 v から作る（T に変換して集計）。O(n)
+  template <typename U, std::enable_if_t<!std::is_same_v<U, T>, int> = 0>
+  explicit SumSegTree(const std::vector<U>& v) : SumSegTree(std::vector<T>(v.begin(), v.end())) {}
+  /// 長さ n の全 0 で作る。O(n)
+  explicit SumSegTree(int n_) : Base(n_, detail::SumOp<T>(), T(0)) {}
+  /// [l, r) の和を返す。O(log n)
+  T sum(int l, int r) const { return this->prod(l, r); }
+};
+template <typename U>
+MinSegTree(const std::vector<U>&) -> MinSegTree<U>;
+template <typename U>
+MaxSegTree(const std::vector<U>&) -> MaxSegTree<U>;
+template <typename U>
+SumSegTree(const std::vector<U>&) -> SumSegTree<default_sum_t<U>>;
+
 /// 区間加算・区間最小
 template <typename T = long long>
 struct RangeAddMin {
   LazySegTree<T, T, detail::MinOp<T>, detail::AddMap<T>, detail::AddComp<T>> seg;
-  /// 列 v から作る（inf は空区間の最小値）。O(n)
-  explicit RangeAddMin(const std::vector<T>& v, T inf)
+  /// 列 v から作る（inf は空区間の最小値。省略時は T の最大値）。O(n)
+  explicit RangeAddMin(const std::vector<T>& v, T inf = std::numeric_limits<T>::max())
       : seg(v, detail::MinOp<T>(), inf, detail::AddMap<T>(), detail::AddComp<T>(), T(0)) {}
+  /// 要素型の違う列 v から作る（T に変換）。O(n)
+  template <typename U, std::enable_if_t<!std::is_same_v<U, T>, int> = 0>
+  explicit RangeAddMin(const std::vector<U>& v, T inf = std::numeric_limits<T>::max()) : RangeAddMin(std::vector<T>(v.begin(), v.end()), inf) {}
   /// 長さ n の全 0 で作る。O(n)
-  RangeAddMin(int n, T inf) : RangeAddMin(std::vector<T>(static_cast<std::size_t>(n), T(0)), inf) {}
+  explicit RangeAddMin(int n, T inf = std::numeric_limits<T>::max()) : RangeAddMin(std::vector<T>(static_cast<std::size_t>(n), T(0)), inf) {}
   /// [l, r) に x を加える。O(log n)
   void add(int l, int r, T x) { seg.apply(l, r, x); }
   /// [l, r) の最小値を返す。O(log n)
   T min(int l, int r) { return seg.prod(l, r); }
+  /// a[i] = x にする。O(log n)
+  void set(int i, T x) { seg.set(i, x); }
+  /// a[i] を返す。O(log n)
+  T get(int i) { return seg.get(i); }
+};
+
+/// 区間加算・区間最大
+template <typename T = long long>
+struct RangeAddMax {
+  LazySegTree<T, T, detail::MaxOp<T>, detail::AddMap<T>, detail::AddComp<T>> seg;
+  /// 列 v から作る（minus_inf は空区間の最大値。省略時は T の最小値）。O(n)
+  explicit RangeAddMax(const std::vector<T>& v, T minus_inf = std::numeric_limits<T>::lowest())
+      : seg(v, detail::MaxOp<T>(), minus_inf, detail::AddMap<T>(), detail::AddComp<T>(), T(0)) {}
+  /// 要素型の違う列 v から作る（T に変換）。O(n)
+  template <typename U, std::enable_if_t<!std::is_same_v<U, T>, int> = 0>
+  explicit RangeAddMax(const std::vector<U>& v, T minus_inf = std::numeric_limits<T>::lowest()) : RangeAddMax(std::vector<T>(v.begin(), v.end()), minus_inf) {}
+  /// 長さ n の全 0 で作る。O(n)
+  explicit RangeAddMax(int n, T minus_inf = std::numeric_limits<T>::lowest()) : RangeAddMax(std::vector<T>(static_cast<std::size_t>(n), T(0)), minus_inf) {}
+  /// [l, r) に x を加える。O(log n)
+  void add(int l, int r, T x) { seg.apply(l, r, x); }
+  /// [l, r) の最大値を返す。O(log n)
+  T max(int l, int r) { return seg.prod(l, r); }
+  /// a[i] = x にする。O(log n)
+  void set(int i, T x) { seg.set(i, x); }
+  /// a[i] を返す。O(log n)
+  T get(int i) { return seg.get(i); }
+};
+
+/// 区間加算・区間和
+template <typename T = long long>
+struct RangeAddSum {
+  using S = detail::SumLen<T>;
+  LazySegTree<S, T, detail::SumLenOp<T>, detail::AddSumMap<T>, detail::AddComp<T>> seg;
+  /// 列 v から作る。O(n)
+  explicit RangeAddSum(const std::vector<T>& v)
+      : seg(detail::with_len<T>(v), detail::SumLenOp<T>(), S{T(0), 0}, detail::AddSumMap<T>(), detail::AddComp<T>(), T(0)) {}
+  /// 要素型の違う列 v から作る（T に変換して集計）。O(n)
+  template <typename U, std::enable_if_t<!std::is_same_v<U, T>, int> = 0>
+  explicit RangeAddSum(const std::vector<U>& v)
+      : seg(detail::with_len<T>(v), detail::SumLenOp<T>(), S{T(0), 0}, detail::AddSumMap<T>(), detail::AddComp<T>(), T(0)) {}
+  /// 長さ n の全 0 で作る。O(n)
+  explicit RangeAddSum(int n) : RangeAddSum(std::vector<T>(static_cast<std::size_t>(n), T(0))) {}
+  /// [l, r) に x を加える。O(log n)
+  void add(int l, int r, T x) { seg.apply(l, r, x); }
+  /// [l, r) の和を返す。O(log n)
+  T sum(int l, int r) { return seg.prod(l, r).sum; }
+  /// a[i] = x にする。O(log n)
+  void set(int i, T x) { seg.set(i, S{x, 1}); }
+  /// a[i] を返す。O(log n)
+  T get(int i) { return seg.get(i).sum; }
+};
+
+/// 区間代入・区間最小
+template <typename T = long long>
+struct RangeAssignMin {
+  using F = detail::Assign<T>;
+  LazySegTree<T, F, detail::MinOp<T>, detail::AssignValMap<T>, detail::AssignComp<T>> seg;
+  /// 列 v から作る（inf は空区間の最小値。省略時は T の最大値）。O(n)
+  explicit RangeAssignMin(const std::vector<T>& v, T inf = std::numeric_limits<T>::max())
+      : seg(v, detail::MinOp<T>(), inf, detail::AssignValMap<T>(), detail::AssignComp<T>(), F{false, T(0)}) {}
+  /// 長さ n の全 0 で作る。O(n)
+  explicit RangeAssignMin(int n, T inf = std::numeric_limits<T>::max()) : RangeAssignMin(std::vector<T>(static_cast<std::size_t>(n), T(0)), inf) {}
+  /// [l, r) を x にする。O(log n)
+  void assign(int l, int r, T x) { seg.apply(l, r, F{true, x}); }
+  /// [l, r) の最小値を返す。O(log n)
+  T min(int l, int r) { return seg.prod(l, r); }
+  /// a[i] = x にする。O(log n)
+  void set(int i, T x) { seg.set(i, x); }
+  /// a[i] を返す。O(log n)
+  T get(int i) { return seg.get(i); }
+};
+
+/// 区間代入・区間最大
+template <typename T = long long>
+struct RangeAssignMax {
+  using F = detail::Assign<T>;
+  LazySegTree<T, F, detail::MaxOp<T>, detail::AssignValMap<T>, detail::AssignComp<T>> seg;
+  /// 列 v から作る（minus_inf は空区間の最大値。省略時は T の最小値）。O(n)
+  explicit RangeAssignMax(const std::vector<T>& v, T minus_inf = std::numeric_limits<T>::lowest())
+      : seg(v, detail::MaxOp<T>(), minus_inf, detail::AssignValMap<T>(), detail::AssignComp<T>(), F{false, T(0)}) {}
+  /// 長さ n の全 0 で作る。O(n)
+  explicit RangeAssignMax(int n, T minus_inf = std::numeric_limits<T>::lowest()) : RangeAssignMax(std::vector<T>(static_cast<std::size_t>(n), T(0)), minus_inf) {}
+  /// [l, r) を x にする。O(log n)
+  void assign(int l, int r, T x) { seg.apply(l, r, F{true, x}); }
+  /// [l, r) の最大値を返す。O(log n)
+  T max(int l, int r) { return seg.prod(l, r); }
   /// a[i] = x にする。O(log n)
   void set(int i, T x) { seg.set(i, x); }
   /// a[i] を返す。O(log n)
@@ -316,6 +541,8 @@ struct RangeAssignSum {
   void assign(int l, int r, T x) { seg.apply(l, r, F{true, x}); }
   /// [l, r) の和を返す。O(log n)
   T sum(int l, int r) { return seg.prod(l, r).sum; }
+  /// a[i] = x にする。O(log n)
+  void set(int i, T x) { seg.set(i, S{x, 1}); }
   /// a[i] を返す。O(log n)
   T get(int i) { return seg.get(i).sum; }
 };
@@ -339,8 +566,14 @@ struct RangeAffineSum {
   explicit RangeAffineSum(int n) : RangeAffineSum(std::vector<T>(static_cast<std::size_t>(n), T(0))) {}
   /// [l, r) の各値を a x + b にする。O(log n)
   void affine(int l, int r, T a, T b) { seg.apply(l, r, F{a, b}); }
+  /// [l, r) に x を加える（affine(l, r, 1, x)）。O(log n)
+  void add(int l, int r, T x) { affine(l, r, T(1), x); }
+  /// [l, r) を x にする（affine(l, r, 0, x)）。O(log n)
+  void assign(int l, int r, T x) { affine(l, r, T(0), x); }
   /// [l, r) の和を返す。O(log n)
   T sum(int l, int r) { return seg.prod(l, r).sum; }
+  /// a[i] = x にする。O(log n)
+  void set(int i, T x) { seg.set(i, S{x, 1}); }
   /// a[i] を返す。O(log n)
   T get(int i) { return seg.get(i).sum; }
 };
@@ -348,6 +581,16 @@ struct RangeAffineSum {
 // 列から作るとき型を省略すると集計型を推論する（整数は 64 bit。vector<int> → RangeAssignSum<long long>）
 template <typename U>
 RangeAssignSum(const std::vector<U>&) -> RangeAssignSum<default_sum_t<U>>;
+template <typename U>
+RangeAddSum(const std::vector<U>&) -> RangeAddSum<default_sum_t<U>>;
+template <typename U>
+RangeAddMin(const std::vector<U>&) -> RangeAddMin<default_sum_t<U>>;
+template <typename U>
+RangeAddMax(const std::vector<U>&) -> RangeAddMax<default_sum_t<U>>;
+template <typename U>
+RangeAssignMin(const std::vector<U>&) -> RangeAssignMin<U>;
+template <typename U>
+RangeAssignMax(const std::vector<U>&) -> RangeAssignMax<U>;
 template <typename U>
 RangeAffineSum(const std::vector<U>&) -> RangeAffineSum<default_sum_t<U>>;
 

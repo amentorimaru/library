@@ -7,6 +7,8 @@
 #include <random>
 #include <set>
 #include <tuple>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 #include "../../cpp/include/data_structure/collections.hpp"
@@ -564,6 +566,58 @@ int main() {
         std::size_t nx = n;
         for (std::size_t i = first + 1; i < n; i++) if (ra[i]) { nx = i; break; }
         assert(a.find_next(first) == nx);
+      }
+    }
+  }
+  {  // SEQ-07 operator[]：仕様書の例
+    A::DynamicBitset b(65);
+    b[63] = true;
+    b[64] = b[63];       // 64 ビットの境界をまたいで値をコピー
+    bool saved = b[64];  // 現時点の値を保存
+    b[64] ^= 1;          // b[64] は 0、saved と b[63] は 1
+    const auto& view = b;
+    if (view[63]) b[0] = 1;
+    assert(saved && b.count() == 2 && b.test(0) && b.test(63) && !b.test(64));
+    static_assert(std::is_same_v<decltype(view[0]), bool>);
+    static_assert(std::is_same_v<decltype(b[0]), A::DynamicBitset::reference>);
+    static_assert(!std::is_assignable_v<decltype(view[0]), bool>);
+    auto ref = b[63];  // 元の位置を参照する
+    b.reset(63);
+    assert(!ref);
+    ref = true;
+    assert(b.test(63));
+    b[1] = b[2] = true;
+    assert(b.test(1) && b.test(2));
+    b[2] = b[2];  // 自己代入
+    assert(b.test(2));
+    b[1] &= false, b[3] |= true;
+    assert(!b.test(1) && b.test(3));
+  }
+  {  // SEQ-07 operator[]：長さ 1・63・64・65・129 で test / set と相互に読み書きし、他のビットを変えない
+    for (std::size_t n : {std::size_t{1}, std::size_t{63}, std::size_t{64}, std::size_t{65}, std::size_t{129}}) {
+      for (int trial = 0; trial < 40; trial++) {
+        A::DynamicBitset a(n), other(n);
+        std::vector<char> ra(n), ro(n);
+        for (std::size_t i = 0; i < n; i++) {
+          if (ri(0, 1)) a.set(i), ra[i] = 1;
+          if (ri(0, 1)) other[i] = true, ro[i] = 1;
+        }
+        for (int q = 0; q < 50; q++) {
+          std::size_t i = z(ri(0, static_cast<int>(n) - 1)), j = z(ri(0, static_cast<int>(n) - 1));
+          int op = ri(0, 4);
+          if (op == 0) a[i] = a[j], ra[i] = ra[j];  // 同じ語内または別の語から
+          if (op == 1) a[i] = other[j], ra[i] = ro[j];  // 別のビット列から
+          if (op == 2) a[i] ^= true, ra[i] ^= 1;
+          if (op == 3) a[i].flip(), ra[i] ^= 1;
+          if (op == 4) {
+            bool v = ri(0, 1);
+            a[i] = v, ra[i] = v;
+          }
+          for (std::size_t k = 0; k < n; k++) {
+            assert(a.test(k) == static_cast<bool>(ra[k]) && static_cast<bool>(a[k]) == a.test(k));
+            assert(std::as_const(a)[k] == a.test(k) && other.test(k) == static_cast<bool>(ro[k]));
+          }
+        }
       }
     }
   }
