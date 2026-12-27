@@ -18,9 +18,14 @@ headers=$(find cpp/include -name '*.hpp' | sort)
 for h in $headers; do
   printf '#include "%s"\nint main() {}\n' "$PWD/$h" > "$out/single.cpp"
   $CXX $FLAGS -fsyntax-only "$out/single.cpp"
+  # 普段のテンプレートの all マクロ（#define all(i) begin(i),end(i)）を include の前後どちらに置いても通ること
+  printf '#include <algorithm>\n#include <vector>\nusing namespace std;\n#define all(i) begin(i),end(i)\n#include "%s"\nint main() { vector<int> v{2, 1}; sort(all(v)); }\n' "$PWD/$h" > "$out/macro_before.cpp"
+  $CXX $FLAGS -fsyntax-only "$out/macro_before.cpp"
+  printf '#include "%s"\n#include <algorithm>\n#include <vector>\nusing namespace std;\n#define all(i) begin(i),end(i)\nint main() { vector<int> v{2, 1}; sort(all(v)); }\n' "$PWD/$h" > "$out/macro_after.cpp"
+  $CXX $FLAGS -fsyntax-only "$out/macro_after.cpp"
   printf '#include "%s"\n#include "%s"\n' "$PWD/$h" "$PWD/$h" >> "$out/all.cpp"
 done
-echo "single include: $(echo "$headers" | wc -l) headers"
+echo "single include (all マクロの前後も): $(echo "$headers" | wc -l) headers"
 # 全ヘッダを二重 include した 2 翻訳単位をリンクして重複定義が無いことを確かめる
 cp "$out/all.cpp" "$out/tu_b.cpp"
 printf 'int main() {}\n' >> "$out/all.cpp"

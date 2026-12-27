@@ -62,25 +62,25 @@ AM_AVX2 void put(E* x, W y) {
   static_assert(sizeof(E) == 4 && std::is_trivially_copyable_v<E>);
   _mm256_storeu_si256(reinterpret_cast<W*>(x), y);
 }
-AM_AVX2 W all(U x) { return _mm256_set1_epi32(static_cast<int>(x)); }
+AM_AVX2 W splat(U x) { return _mm256_set1_epi32(static_cast<int>(x)); }
 AM_AVX2 W high(W x) { return _mm256_srli_epi64(x, 32); }
 AM_AVX2 W plus(W x, W y) { return _mm256_add_epi32(x, y); }
 AM_AVX2 W minus(W x, W y) { return _mm256_sub_epi32(x, y); }
 AM_AVX2 W add(W x, W y) {
   W s = plus(x, y);
-  return _mm256_min_epu32(s, minus(s, all(2 * P)));
+  return _mm256_min_epu32(s, minus(s, splat(2 * P)));
 }
 AM_AVX2 W sub(W x, W y) {
   W s = minus(x, y);
-  return _mm256_min_epu32(s, plus(s, all(2 * P)));
+  return _mm256_min_epu32(s, plus(s, splat(2 * P)));
 }
 AM_AVX2 W reduce(W a, W b) {
   W z = _mm256_mul_epu32(a, b);
-  W q = _mm256_mul_epu32(z, all(PINV));
-  return _mm256_sub_epi64(z, _mm256_mul_epu32(q, all(P)));
+  W q = _mm256_mul_epu32(z, splat(PINV));
+  return _mm256_sub_epi64(z, _mm256_mul_epu32(q, splat(P)));
 }
 // (ab − ((ab·p^{-1}) mod 2^32)·p) / 2^32 + p。結果は (0, 2p)
-AM_AVX2 W mont(W x, W y) { return plus(all(P), _mm256_blend_epi32(high(reduce(x, y)), reduce(high(x), high(y)), 0xaa)); }
+AM_AVX2 W mont(W x, W y) { return plus(splat(P), _mm256_blend_epi32(high(reduce(x, y)), reduce(high(x), high(y)), 0xaa)); }
 template <bool inv>
 AM_AVX2 void butterfly(W& x, W& y, W w) {
   if (!inv) y = mont(y, w);
@@ -100,7 +100,7 @@ AM_AVX2 const U* table(std::size_t n) {
     if (m < 8) {
       for (std::size_t j = 0; j < m; j++) t[m + j] = mulmod(t[j], r);
     } else {
-      W w = all(mulmod(r, R1));
+      W w = splat(mulmod(r, R1));
       for (std::size_t j = 0; j < m; j += 8) put(&t[m + j], mont(load(&t[j]), w));
     }
   }
@@ -163,7 +163,7 @@ AM_AVX2 void run(E* a, std::size_t n) {
   if (inv) leaves<inv, E>(a, n, w);
   for (std::size_t h = inv ? 8 : n / 2; h < n && h >= 8; h = inv ? h * 2 : h / 2) {
     for (std::size_t i = 0, k = 0; i < n; i += 2 * h, ++k) {
-      W z = all(w[k]);
+      W z = splat(w[k]);
       for (std::size_t j = i; j < i + h; j += 8) {
         W x = load(&a[j]), y = load(&a[j + h]);
         butterfly<inv>(x, y, z);
@@ -176,10 +176,10 @@ AM_AVX2 void run(E* a, std::size_t n) {
   if (inv) {
     // 点ごとの積で入った R^{-1} を戻し、1/n 倍する：x · (R²/n) · R^{-1} = x · R / n
     const U scale = mulmod(mulmod(R1, R1), powmod(static_cast<U>(n % P), P - 2));
-    W s = all(scale);
+    W s = splat(scale);
     for (std::size_t i = 0; i < n; i += 8) {
       W x = mont(load(&a[i]), s);
-      put(&a[i], _mm256_min_epu32(x, minus(x, all(P))));
+      put(&a[i], _mm256_min_epu32(x, minus(x, splat(P))));
     }
   }
 }

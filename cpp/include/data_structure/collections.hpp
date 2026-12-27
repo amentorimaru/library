@@ -78,9 +78,9 @@ struct SWAGDeque {
   }
   /// 中身を先頭から順に返す。O(n)
   std::vector<T> sequence() const {
-    std::vector<T> all(f.rbegin(), f.rend());
-    all.insert(all.end(), b.begin(), b.end());
-    return all;
+    std::vector<T> seq(f.rbegin(), f.rend());
+    seq.insert(seq.end(), b.begin(), b.end());
+    return seq;
   }
   /// 先頭を返す。O(1)
   const T& front() const { return f.empty() ? b.front() : f.back(); }

@@ -83,7 +83,8 @@ ADV-08 Static Top Tree
 - **StaticTopTree**　`template <typename Path, typename Point, typename Vertex, typename AddVertex, typename Compress, typename Rake, typename AddEdge> struct StaticTopTree`<br>Static Top Tree（木 DP を頂点の更新ごとに O(log n) で再計算する）
   - `template <typename T> StaticTopTree(const Graph<T>& g, int root, Vertex vertex_, AddVertex add_vertex_, Compress compress_, Rake rake_, AddEdge add_edge_)`<br>木 g、根、クラスタを作る 5 つの関数から作る。O(n)
   - `void update(int v)`<br>頂点 v の情報を変えた後に呼んで再計算する。O(log n)
-  - `const Path& all() const`<br>木全体のクラスタを返す。O(1)
+  - `const Path& whole() const`<br>木全体のクラスタを返す。O(1)
+  - `const Path&(all)() const`<br>whole() と同じ。all マクロがあるときは (st.all)() と呼ぶか whole() を使う。O(1)
 - `template <typename Path, typename Point, typename T, typename Vertex, typename AddVertex, typename Compress, typename Rake, typename AddEdge> StaticTopTree<Path, Point, Vertex, AddVertex, Compress, Rake, AddEdge> make_static_top_tree(const Graph<T>& g, int root, Vertex vertex, AddVertex add_vertex, Compress compress, Rake rake, AddEdge add_edge)`<br>型引数を推論して StaticTopTree を作る。O(n)
 
 ## tree/tree.hpp

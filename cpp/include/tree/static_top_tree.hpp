@@ -14,7 +14,7 @@
 //   rake(Point a, Point b) -> Point      同じ親に付く 2 つの束の併合（可換・結合的）
 //   add_edge(Path p) -> Point            p の穴を空にして、上端から親への辺を付ける
 // StaticTopTree<Path, Point, ...> st(g, root, vertex, add_vertex, compress, rake, add_edge)
-//   g は add_undirected_edge で作った木。all() は根のクラスタ（木全体の Path、穴は空）。
+//   g は add_undirected_edge で作った木。whole()（別名 all()）は根のクラスタ（木全体の Path、穴は空）。
 //   update(v) は頂点 v の情報を変えた後（関数が参照する外部の値を書き換えた後）に呼び、O(log n) 回の再計算をする。
 //   構築 O(n)
 
@@ -128,7 +128,9 @@ struct StaticTopTree {
     for (int id = leaf[static_cast<std::size_t>(v)]; id >= 0; id = nodes[static_cast<std::size_t>(id)].p) calc(id);
   }
   /// 木全体のクラスタを返す。O(1)
-  const Path& all() const { return path[static_cast<std::size_t>(root_node)]; }
+  const Path& whole() const { return path[static_cast<std::size_t>(root_node)]; }
+  /// whole() と同じ。all マクロがあるときは (st.all)() と呼ぶか whole() を使う。O(1)
+  const Path& (all)() const { return whole(); }
 };
 
 /// 型引数を推論して StaticTopTree を作る。O(n)
