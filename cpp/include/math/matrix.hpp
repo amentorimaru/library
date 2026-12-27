@@ -301,7 +301,7 @@ std::vector<std::size_t> gaussian_elimination(Matrix<T>& a) {
   return piv;
 }
 
-/// 行列式を返す（体は消去法、整数型は割り算を使わず真の値）。O(n³)
+/// 行列式を返す（体は消去法。整数型は割り算なしで、真の値が T に収まればその値、符号なし型は 2^w を法とした値）。O(n³)
 template <typename T>
 T determinant(Matrix<T> a) {
   assert(a.n == a.m);

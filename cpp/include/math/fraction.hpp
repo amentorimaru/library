@@ -9,12 +9,13 @@
 //
 // - Fraction(n)、Fraction(n, d)  d != 0。符号は分子へ寄せ、gcd で約分する。O(log)
 // - 四則 + - * /（÷0 は assert）、単項 -、複合代入、++ --。整数との混在可（整数は n/1 に変換）
-//   T が 64 bit 以下なら中間は __int128 で計算し、結果が T に収まらなければ assert で止める。
-//   __int128 のときも先に約分してから掛ける（a/b + c/d は g = gcd(b, d) で割ってから）が、
-//   約分後の積が 128 bit を超えるかは検査しない。O(log)
+//   符号と絶対値（符号なし 128 bit）に分け、約分してから掛け、最後に符号を戻して T に格納する。
+//   約分後の値が T に収まらない場合（__int128 で途中の積が 128 bit を超える場合も）は assert で止める。
+//   NDEBUG では検査しないので、結果が T に収まることが前提。T の最小値も、約分すれば表せる結果なら扱える。O(log)
 // - 比較 == != < <= > >=  丸めずに比較する。64 bit 以下は 128 bit の交差乗算、__int128 は連分数で O(log)
-// - inv()（0 は不可）、abs(x)、floor() / ceil() / round_half_up()（T を返す）、
-//   pow(x, e)（e < 0 は逆数のべき）、sign()
+// - inv()（0 は不可）、abs(x)、単項 -  結果が T に収まらない場合（分子が最小値のときなど）は assert
+// - floor() / ceil() / round_half_up()（T を返す。答えが T に収まれば常に正しい）、sign()
+// - pow(x, e)（e < 0 は逆数のべき。e = LLONG_MIN も可）
 // - to<F>() / explicit operator double・long double  浮動小数点への変換
 // - mediant(a, b)  (a.num + b.num) / (a.den + b.den)
 // - 入出力  << は "n/d"（den = 1 でも "n/1"）。to_string(x, true) は den = 1 のとき "n"。
@@ -42,6 +43,7 @@ template <typename T>
 inline constexpr bool signed_int_v = (std::is_integral_v<T> && std::is_signed_v<T>) || std::is_same_v<T, __int128>;
 template <typename T>
 using wide_t = std::conditional_t<(sizeof(T) <= 8), __int128, T>;
+using u128 = unsigned __int128;
 // |x| を符号なしで（最小値でもあふれない）
 template <typename W>
 constexpr unsigned __int128 uabs(W x) {
@@ -54,6 +56,25 @@ constexpr unsigned __int128 ugcd(unsigned __int128 a, unsigned __int128 b) {
   }
   return a;
 }
+// 128 bit を超えたら assert（NDEBUG では折り返す。符号なしなので未定義動作にはならない）
+constexpr u128 mul_u(u128 a, u128 b) {
+  u128 r = 0;
+  [[maybe_unused]] const bool over = __builtin_mul_overflow(a, b, &r);
+  assert(!over);
+  return r;
+}
+constexpr u128 add_u(u128 a, u128 b) {
+  u128 r = 0;
+  [[maybe_unused]] const bool over = __builtin_add_overflow(a, b, &r);
+  assert(!over);
+  return r;
+}
+// (−1)^na·ma + (−1)^nb·mb を符号と絶対値で返す
+constexpr std::pair<bool, u128> add_signed(bool na, u128 ma, bool nb, u128 mb) {
+  if (na == nb) return {na, add_u(ma, mb)};
+  if (ma >= mb) return {na, ma - mb};
+  return {nb, mb - ma};
+}
 // 推論の既定：128 bit の整数は __int128、それ以外は long long
 template <typename U>
 using deduce_t = std::conditional_t<(sizeof(U) > 8), __int128, long long>;
@@ -65,6 +86,7 @@ struct Fraction {
   static_assert(fraction_detail::signed_int_v<T>, "Fraction<T>: T は符号付き整数");
   using value_type = T;
   using W = fraction_detail::wide_t<T>;
+  using u128 = fraction_detail::u128;
   /// 分子と分母（den > 0、既約）
   T num = 0, den = 1;
 
@@ -84,10 +106,14 @@ struct Fraction {
   // 既約でないかもしれない n / d（d != 0）から作る。結果が T に収まることを assert
   static constexpr Fraction make(W n, W d) {
     assert(d != 0);
-    if (d < 0) n = -n, d = -d;
-    const unsigned __int128 g = fraction_detail::ugcd(fraction_detail::uabs(n), static_cast<unsigned __int128>(d));
-    if (g > 1) n /= static_cast<W>(g), d /= static_cast<W>(g);
-    return raw(narrow(n), narrow(d));
+    return from_parts((n < 0) != (d < 0), fraction_detail::uabs(n), fraction_detail::uabs(d));
+  }
+  // (−1)^neg · n / d（d != 0、既約でなくてよい）。約分してから符号を戻し、T に収まることを assert
+  static constexpr Fraction from_parts(bool neg, u128 n, u128 d) {
+    assert(d != 0);
+    if (n == 0) return Fraction();
+    const u128 g = fraction_detail::ugcd(n, d);
+    return raw(fit(neg, n / g), fit(false, d / g));
   }
   // 既約・分母正を呼び出し側が保証するとき
   static constexpr Fraction raw(T n, T d) {
@@ -96,10 +122,10 @@ struct Fraction {
     return r;
   }
 
-  /// 逆数を返す（0 は不可）。O(1)
+  /// 逆数を返す（0 は不可。分子が T の最小値なら表せないので assert）。O(1)
   constexpr Fraction inv() const {
     assert(num != 0);
-    return num < 0 ? raw(-den, -num) : raw(den, num);
+    return raw(fit(num < 0, static_cast<u128>(den)), fit(false, fraction_detail::uabs(num)));
   }
   /// 符号 −1 / 0 / 1 を返す。O(1)
   constexpr int sign() const { return num < 0 ? -1 : num > 0 ? 1 : 0; }
@@ -113,9 +139,14 @@ struct Fraction {
     T q = num / den;
     return (num % den != 0 && num > 0) ? q + 1 : q;
   }
-  // 最も近い整数（ちょうど半分は大きい側）。⌊x + 1/2⌋
+  // 最も近い整数（ちょうど半分は大きい側）。⌊x + 1/2⌋ を商と余りで求め、途中であふれない
   /// 最も近い整数（半分は大きい側）を返す。O(1)
-  constexpr T round_half_up() const { return (*this + raw(1, 2)).floor(); }
+  constexpr T round_half_up() const {
+    T r = num % den;
+    if (r < 0) r += den;  // 0 ≤ r < den
+    const T q = floor();
+    return r >= den - r ? q + 1 : q;  // 2r ≥ den を 2r を作らずに判定
+  }
   /// 浮動小数点型 F に変換する。O(1)
   template <typename F>
   constexpr F to() const {
@@ -125,31 +156,37 @@ struct Fraction {
   explicit constexpr operator long double() const { return to<long double>(); }
 
   constexpr Fraction operator+() const { return *this; }
-  constexpr Fraction operator-() const { return raw(-num, den); }
+  constexpr Fraction operator-() const { return raw(fit(num > 0, fraction_detail::uabs(num)), den); }
 
-  /// 四則 + − * /（整数と混在可、結果が T に収まらなければ assert）。O(log)
+  /// 四則 + − * /（整数と混在可。約分後の結果が T に収まらなければ assert、NDEBUG では収まることが前提）。O(log)
   friend constexpr Fraction operator+(const Fraction& a, const Fraction& b) { return add(a, b, false); }
   friend constexpr Fraction operator-(const Fraction& a, const Fraction& b) { return add(a, b, true); }
   friend constexpr Fraction operator*(const Fraction& a, const Fraction& b) {
     if (a.num == 0 || b.num == 0) return Fraction();
     // 交差して約分してから掛ける：(a/g1)(c/g2) / ((b/g2)(d/g1))
-    const W g1 = gcd_w(a.num, b.den), g2 = gcd_w(b.num, a.den);
-    const W n = static_cast<W>(a.num / g1) * static_cast<W>(b.num / g2);
-    const W d = static_cast<W>(a.den / g2) * static_cast<W>(b.den / g1);
-    return raw(narrow(n), narrow(d));
+    return mul_parts((a.num < 0) != (b.num < 0), fraction_detail::uabs(a.num), static_cast<u128>(a.den),
+                     fraction_detail::uabs(b.num), static_cast<u128>(b.den));
   }
-  friend constexpr Fraction operator/(const Fraction& a, const Fraction& b) { return a * b.inv(); }
+  // 逆数を T に格納せずに掛ける（a / T の最小値 なども約分後に表せれば扱える）
+  friend constexpr Fraction operator/(const Fraction& a, const Fraction& b) {
+    assert(b.num != 0);
+    if (a.num == 0) return Fraction();
+    return mul_parts((a.num < 0) != (b.num < 0), fraction_detail::uabs(a.num), static_cast<u128>(a.den),
+                     static_cast<u128>(b.den), fraction_detail::uabs(b.num));
+  }
 
   constexpr Fraction& operator+=(const Fraction& b) { return *this = *this + b; }
   constexpr Fraction& operator-=(const Fraction& b) { return *this = *this - b; }
   constexpr Fraction& operator*=(const Fraction& b) { return *this = *this * b; }
   constexpr Fraction& operator/=(const Fraction& b) { return *this = *this / b; }
   constexpr Fraction& operator++() {
-    num = narrow(static_cast<W>(num) + static_cast<W>(den));
+    const auto [neg, m] = fraction_detail::add_signed(num < 0, fraction_detail::uabs(num), false, static_cast<u128>(den));
+    num = fit(neg, m);
     return *this;
   }
   constexpr Fraction& operator--() {
-    num = narrow(static_cast<W>(num) - static_cast<W>(den));
+    const auto [neg, m] = fraction_detail::add_signed(num < 0, fraction_detail::uabs(num), true, static_cast<u128>(den));
+    num = fit(neg, m);
     return *this;
   }
   constexpr Fraction operator++(int) {
@@ -171,21 +208,24 @@ struct Fraction {
   friend constexpr bool operator<=(const Fraction& a, const Fraction& b) { return compare(a, b) <= 0; }
   friend constexpr bool operator>=(const Fraction& a, const Fraction& b) { return compare(a, b) >= 0; }
 
-  /// 絶対値を返す。O(1)
-  friend constexpr Fraction abs(const Fraction& a) { return a.num < 0 ? -a : a; }
-  /// x^e を返す（e < 0 は逆数のべき）。O(log e)
+  /// 絶対値を返す（分子が T の最小値なら表せないので assert）。O(1)
+  friend constexpr Fraction abs(const Fraction& a) { return raw(fit(false, fraction_detail::uabs(a.num)), a.den); }
+  /// x^e を返す（e < 0 は逆数のべき。e = LLONG_MIN も可）。O(log |e|)
   friend constexpr Fraction pow(Fraction a, long long e) {
-    if (e < 0) a = a.inv(), e = -e;  // e = LLONG_MIN は不可
+    // 指数は符号なしで持つ（e = LLONG_MIN の符号反転を避ける）
+    unsigned long long u = e < 0 ? 0ULL - static_cast<unsigned long long>(e) : static_cast<unsigned long long>(e);
+    if (e < 0) a = a.inv();
     Fraction r(1);
-    for (; e; e >>= 1) {
-      if (e & 1) r *= a;
-      if (e > 1) a *= a;
+    for (; u; u >>= 1) {
+      if (u & 1) r *= a;
+      if (u > 1) a *= a;
     }
     return r;
   }
   /// (a.num + b.num) / (a.den + b.den) を返す。O(log)
   friend constexpr Fraction mediant(const Fraction& a, const Fraction& b) {
-    return make(static_cast<W>(a.num) + static_cast<W>(b.num), static_cast<W>(a.den) + static_cast<W>(b.den));
+    const auto [neg, n] = fraction_detail::add_signed(a.num < 0, fraction_detail::uabs(a.num), b.num < 0, fraction_detail::uabs(b.num));
+    return from_parts(neg, n, fraction_detail::add_u(static_cast<u128>(a.den), static_cast<u128>(b.den)));
   }
 
   // -1 / 0 / 1
@@ -218,23 +258,30 @@ struct Fraction {
   }
 
  private:
-  static constexpr T narrow(W x) {
-    if constexpr (sizeof(T) < sizeof(W)) assert(std::numeric_limits<T>::min() <= x && x <= std::numeric_limits<T>::max());
-    return static_cast<T>(x);
+  // (−1)^neg · m を T に格納する。収まらなければ assert（m = |T の最小値| は neg のときだけ可）
+  static constexpr T fit(bool neg, u128 m) {
+    [[maybe_unused]] constexpr u128 mx = static_cast<u128>(std::numeric_limits<T>::max());
+    assert(m <= mx + (neg ? 1 : 0));
+    if (!neg) return static_cast<T>(m);
+    if (m == 0) return T(0);
+    return static_cast<T>(-static_cast<T>(m - 1) - 1);  // m = mx + 1 でも符号反転であふれない
   }
-  static constexpr W gcd_w(T a, T b) {  // 少なくとも一方は非零。結果は T に収まる（b > 0 で呼ぶ）
-    return static_cast<W>(fraction_detail::ugcd(fraction_detail::uabs(a), fraction_detail::uabs(b)));
+  // (−1)^neg · (an/ad)·(bn/bd)。an, bn > 0、ad, bd > 0。交差約分後に掛ける
+  static constexpr Fraction mul_parts(bool neg, u128 an, u128 ad, u128 bn, u128 bd) {
+    const u128 g1 = fraction_detail::ugcd(an, bd), g2 = fraction_detail::ugcd(bn, ad);
+    const u128 n = fraction_detail::mul_u(an / g1, bn / g2), d = fraction_detail::mul_u(ad / g2, bd / g1);
+    return raw(fit(neg, n), fit(false, d));
   }
   static constexpr Fraction add(const Fraction& a, const Fraction& b, bool minus) {
     // g = gcd(b, d)、n = a(d/g) ± c(b/g)、分母 (b/g) d。n と g の gcd でさらに約分する
-    const W g = gcd_w(a.den, b.den);
-    const W bd = a.den / g, dd = b.den / g;
-    W n = static_cast<W>(a.num) * dd;
-    const W m = static_cast<W>(b.num) * bd;
-    n = minus ? n - m : n + m;
+    const u128 ad = static_cast<u128>(a.den), bdn = static_cast<u128>(b.den);
+    const u128 g = fraction_detail::ugcd(ad, bdn);
+    const u128 x = ad / g, y = bdn / g;
+    const auto [neg, n] = fraction_detail::add_signed(a.num < 0, fraction_detail::mul_u(fraction_detail::uabs(a.num), y),
+                                                       (b.num < 0) != minus, fraction_detail::mul_u(fraction_detail::uabs(b.num), x));
     if (n == 0) return Fraction();
-    const W g2 = static_cast<W>(fraction_detail::ugcd(fraction_detail::uabs(n), static_cast<unsigned __int128>(g)));
-    return raw(narrow(n / g2), narrow(bd * (b.den / g2)));
+    const u128 g2 = fraction_detail::ugcd(n, g);
+    return raw(fit(neg, n / g2), fit(false, fraction_detail::mul_u(x, bdn / g2)));
   }
   // a/b と c/d（b, d > 0）を連分数で比べる（積を作らない）
   static constexpr int compare_cf(T a, T b, T c, T d) {
@@ -265,12 +312,12 @@ struct Fraction {
     bool neg = false;
     if (i < s.size() && (s[i] == '-' || s[i] == '+')) neg = s[i] == '-', i++;
     assert(i < s.size());
-    W v = 0;
+    u128 v = 0;  // 絶対値を符号なしで蓄積する（最小値も読める）
     for (; i < s.size(); i++) {
       assert('0' <= s[i] && s[i] <= '9');
-      v = v * 10 + (s[i] - '0');
+      v = fraction_detail::add_u(fraction_detail::mul_u(v, 10), static_cast<u128>(s[i] - '0'));
     }
-    return narrow(neg ? -v : v);
+    return fit(neg, v);
   }
 };
 

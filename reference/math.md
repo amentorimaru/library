@@ -123,16 +123,16 @@ INT-13 有理数（分数）Fraction<T>
   - `Fraction(T n)`<br>整数 n を作る（暗黙変換）。O(1)
   - `Fraction(T n, T d)`<br>n / d（d != 0）を約分して作る。O(log)
   - `void normalize()`<br>num・den を直接書き換えた後に既約に戻す。O(log)
-  - `Fraction inv() const`<br>逆数を返す（0 は不可）。O(1)
+  - `Fraction inv() const`<br>逆数を返す（0 は不可。分子が T の最小値なら表せないので assert）。O(1)
   - `int sign() const`<br>符号 −1 / 0 / 1 を返す。O(1)
   - `T floor() const`<br>⌊x⌋ を返す。O(1)
   - `T ceil() const`<br>⌈x⌉ を返す。O(1)
   - `T round_half_up() const`<br>最も近い整数（半分は大きい側）を返す。O(1)
   - `template <typename F> F to() const`<br>浮動小数点型 F に変換する。O(1)
-  - 非メンバ　`Fraction operator+(const Fraction& a, const Fraction& b)`<br>四則 + − * /（整数と混在可、結果が T に収まらなければ assert）。O(log)
+  - 非メンバ　`Fraction operator+(const Fraction& a, const Fraction& b)`<br>四則 + − * /（整数と混在可。約分後の結果が T に収まらなければ assert、NDEBUG では収まることが前提）。O(log)
   - 非メンバ　`bool operator==(const Fraction& a, const Fraction& b)`<br>比較 == != < <= > >=（丸めない）。O(1)（__int128 は O(log)）
-  - 非メンバ　`Fraction abs(const Fraction& a)`<br>絶対値を返す。O(1)
-  - 非メンバ　`Fraction pow(Fraction a, long long e)`<br>x^e を返す（e < 0 は逆数のべき）。O(log e)
+  - 非メンバ　`Fraction abs(const Fraction& a)`<br>絶対値を返す（分子が T の最小値なら表せないので assert）。O(1)
+  - 非メンバ　`Fraction pow(Fraction a, long long e)`<br>x^e を返す（e < 0 は逆数のべき。e = LLONG_MIN も可）。O(log |e|)
   - 非メンバ　`Fraction mediant(const Fraction& a, const Fraction& b)`<br>(a.num + b.num) / (a.den + b.den) を返す。O(log)
   - 非メンバ　`int compare(const Fraction& a, const Fraction& b)`<br>a と b を比べて −1 / 0 / 1 を返す。O(1)（__int128 は O(log)）
   - 非メンバ　`std::string to_string(const Fraction& a, bool omit_one = false)`<br>"n/d" の文字列を返す（omit_one なら den = 1 で "n"）
@@ -253,7 +253,7 @@ MAT-01 固定長行列と 2×2・3×3 行列式 / MAT-02 動的行列と積 / MA
   - `Matrix pow(std::uint64_t k) const`<br>k 乗を返す（正方）。O(n³ log k)
 - 別名　`template <std::uint32_t M = 998244353> using ModMatrix = Matrix<StaticModInt<M>>`<br>Matrix<StaticModInt<M>> の別名
 - `template <typename T> std::vector<std::size_t> gaussian_elimination(Matrix<T>& a)`<br>行簡約階段形にし（その場）、主成分のある列の番号を返す（体のみ）。O(nm min(n, m))
-- `template <typename T> T determinant(Matrix<T> a)`<br>行列式を返す（体は消去法、整数型は割り算を使わず真の値）。O(n³)
+- `template <typename T> T determinant(Matrix<T> a)`<br>行列式を返す（体は消去法。整数型は割り算なしで、真の値が T に収まればその値、符号なし型は 2^w を法とした値）。O(n³)
 - `template <typename T> std::optional<Matrix<T>> inverse(const Matrix<T>& a)`<br>逆行列を返す（特異なら nullopt、体のみ）。O(n³)
 - `template <typename T> std::optional<std::pair<std::vector<T>, std::vector<std::vector<T>>>> solve_linear(const Matrix<T>& a, const std::vector<T>& b)`<br>a x = b を解き {特殊解, 核の基底} を返す（解なしは nullopt、体のみ）。O(nm min(n, m))
 - `template <typename T> std::size_t matrix_rank(Matrix<T> a)`<br>階数を返す（体のみ）。O(nm min(n, m))

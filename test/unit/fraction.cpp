@@ -13,6 +13,11 @@
 #include "../../cpp/include/geometry/geometry.hpp"
 #include "../../cpp/include/math/fraction.hpp"
 #include "../../cpp/include/math/integer.hpp"
+#include "fraction_extremes.hpp"
+
+#include <csignal>
+#include <sys/wait.h>
+#include <unistd.h>
 
 namespace A = amentorimaru;
 using F = A::Fraction<>;
@@ -233,7 +238,40 @@ static void geometry_with_fraction() {
   }
 }
 
+// 結果を T で表せない操作は assert で止まる（子プロセスで確かめる）
+template <typename Fn>
+static void expect_abort(Fn fn) {
+  std::fflush(stdout);
+  pid_t pid = fork();
+  if (pid == 0) {
+    alarm(5);
+    if (!std::freopen("/dev/null", "w", stderr)) _exit(1);  // 想定どおりの assert の表示を抑える
+    fn();
+    _exit(0);
+  }
+  int st = 0;
+  waitpid(pid, &st, 0);
+  assert(WIFSIGNALED(st) && WTERMSIG(st) == SIGABRT);
+}
+static void unrepresentable() {
+  const long long L = LLONG_MIN;
+  expect_abort([&] { (void)F(L).inv(); });
+  expect_abort([&] { (void)-F(L); });
+  expect_abort([&] { (void)abs(F(L)); });
+  expect_abort([&] { (void)F(1, L); });
+  expect_abort([&] { (void)(F(1) / F(L)); });
+  expect_abort([&] { (void)pow(F(1, 2), LLONG_MIN); });
+  expect_abort([&] { (void)(F(LLONG_MAX) + F(1)); });
+  using G = A::Fraction<i128>;
+  const i128 big = static_cast<i128>(1) << 100;
+  expect_abort([&] { (void)(G(big) * G(big)); });  // 途中の積が 128 bit を超える
+  expect_abort([&] { (void)(G(1, big) + G(1, big + 1)); });  // 分母 big·(big+1) が 128 bit を超える
+  expect_abort([&] { std::istringstream is("170141183460469231731687303715884105728"); G g; is >> g; });
+}
+
 int main() {
+  fraction_extremes::run_all();
+  unrepresentable();
   basics();
   overflow_boundaries();
   random_vs_ref();
