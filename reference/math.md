@@ -15,7 +15,7 @@ INT-14 BigInt（符号付き多倍長整数）
 ```
 
 - **BigInt**　`struct BigInt`<br>符号付き多倍長整数（10^9 進）
-  - `BigInt(long long v)`<br>long long から作る（暗黙変換）。O(1)
+  - `template <typename I, std::enable_if_t<bigint_detail::int_v<I>, int>= 0> BigInt(I v)`<br>整数型（128 bit まで、bool は除く）から作る（暗黙変換。long long を経由しない）。O(1)
   - `explicit BigInt(const std::string& s)`<br>十進文字列（符号可、先頭ゼロ可）から作る。O(桁数)
   - `explicit BigInt(const char* s)`<br>十進文字列から作る。O(桁数)
   - `bool is_zero() const`<br>0 か。O(1)
@@ -24,6 +24,7 @@ INT-14 BigInt（符号付き多倍長整数）
   - `std::string to_string() const`<br>十進文字列を返す。O(n)
   - 非メンバ　`int compare(const BigInt& a, const BigInt& b)`<br>a と b を比べて −1 / 0 / 1 を返す。O(n)
   - 非メンバ　`BigInt operator+(const BigInt& a, const BigInt& b)`<br>四則 + − * / %（商は 0 方向へ丸め、余りは被除数の符号）。加減 O(n + m)、乗算 O(nm)（大きいと Karatsuba O(n^1.59)）、除算 O(m(n − m + 1))
+  - 非メンバ　`std::pair<BigInt, BigInt> divmod(const BigInt& a, const BigInt& b)`<br>商と余り {a / b, a % b}（0 方向へ丸め、余りは被除数の符号）を 1 回の除算で返す。O(m(n − m + 1))
 
 ## math/combinatorics.hpp
 
@@ -76,6 +77,52 @@ CONV-01 NTT 畳み込み / CONV-02 整数畳み込み / CONV-03 任意 mod 畳�
 - `template <typename T> std::vector<T> cyclic_convolution(const std::vector<T>& a, const std::vector<T>& b)`<br>長さ n の巡回畳み込みを返す（mint は NTT、long long は convolution_ll）。O(n log n)
 - **OnlineConvolution**　`template <typename mint = modint998244353> struct OnlineConvolution`<br>係数が 1 つずつ届く 2 列の積を順に求める（オンライン畳み込み）
   - `mint push(mint x, mint y)`<br>a_i, b_i を加え、積の i 次の係数を返す。合計 O(n log² n)
+
+## math/euclid.hpp
+
+INT-16〜24 gcd・lcm・商余り・列の gcd・逆元・一次合同式・個数・不定方程式・剰余べき（負数・型推論・BigInt 対応）
+
+```cpp
+#include "math/euclid.hpp"
+```
+
+名前空間 `amentorimaru::euclid`
+
+- **ExtGcd**　`template <typename T> struct ExtGcd`<br>ext_gcd の結果 {g, x, y}（ax + by = g、g ≥ 0）
+- **QuotRem**　`template <typename T> struct QuotRem`<br>divmod の結果 {q, r}（a = bq + r）
+- **Congruence**　`template <typename T> struct Congruence`<br>合同式の全解 x = x0 + k·period（0 ≤ x0 < period）
+- **LinearSolution**　`template <typename T> struct LinearSolution`<br>ax + by = c の一般解 x = x0 + t·dx、y = y0 − t·dy
+- `template <typename R = void, typename A, typename B> auto gcd(const A& a, const B& b)`<br>最大公約数（非負、gcd(0, 0) = 0）を返す。O(log U)
+- `template <typename R = void, typename A, typename B> bool coprime(const A& a, const B& b)`<br>gcd(a, b) = 1 か。O(log U)
+- `template <typename R = void, typename A, typename B> auto lcm(const A& a, const B& b)`<br>最小公倍数（非負、片方が 0 なら 0）を返す。結果が型に収まること（assert）。O(log U)
+- `template <typename R = void, typename A, typename B> auto checked_lcm(const A& a, const B& b)`<br>最小公倍数が上限 limit（省略時は戻り値の型の最大値、BigInt は無制限）以下ならその値、超えれば nullopt を返す。O(log U)
+- `template <typename R = void, typename A, typename B> ExtGcd<detail::select_t<R, A, B>> ext_gcd(const A& a, const B& b)`<br>ax + by = g = gcd(a, b) となる {g, x, y} を返す（負数可、両方 0 は {0, 0, 0}）。O(log U)
+- `template <typename R = void, typename A, typename B> QuotRem<detail::select_t<R, A, B>> divmod(const A& a, const B& b)`<br>商（0 方向に丸める）と余り（符号は 0 か a と同じ）を返す（b != 0）。O(1)
+- `template <typename R = void, typename A, typename B> QuotRem<detail::select_t<R, A, B>> divmod_euclid(const A& a, const B& b)`<br>a = bq + r、0 ≤ r < |b| となる {q, r} を返す（b != 0）。O(1)
+- `template <typename R = void, typename A, typename B> auto floor_div(const A& a, const B& b)`<br>⌊a / b⌋ を返す（b != 0）。O(1)
+- `template <typename R = void, typename A, typename B> auto ceil_div(const A& a, const B& b)`<br>⌈a / b⌉ を返す（b != 0）。O(1)
+- `template <typename R = void, typename A, typename B> auto safe_mod(const A& a, const B& m)`<br>a mod m を [0, m) で返す（m > 0）。O(1)
+- `template <typename R = void, typename V = detail::elem_default_t<R>> auto gcd_all(const std::vector<V>& v)`<br>列の最大公約数を返す（空列は 0）。O(n log U)
+- `template <typename R = void, typename V = detail::elem_default_t<R>> auto lcm_all(const std::vector<V>& v)`<br>列の最小公倍数を返す（空列は 1、0 を含めば 0）。結果が型に収まること（assert）。O(n log U)
+- `template <typename R = void, typename V = detail::elem_default_t<R>, typename L = long long> auto checked_lcm_all(const std::vector<V>& v, const L& limit)`<br>列の最小公倍数が上限以下ならその値、超えれば nullopt を返す（0 を含めば 0、空列は 1。空列で上限 0 は nullopt）。O(n log U)
+- `template <typename R = void, typename V = detail::elem_default_t<R>> auto gcd_except_each(const std::vector<V>& v)`<br>各 i について v[i] だけを除いた gcd の列を返す（1 要素なら [0]）。O(n log U)
+- `template <typename R = void, typename A, typename B = long long> std::optional<detail::select_t<R, A, B>> inv_mod(const A& a, const B& m = 998244353)`<br>ax ≡ 1 (mod m) の最小非負解を返す（無ければ nullopt、m = 1 は 0）。m > 0、省略時 998244353。O(log U)
+- `template <typename R = void, typename A, typename B, typename C> std::optional<Congruence<detail::select_t<R, A, B, C>>> linear_congruence(const A& a, const B& b, const C& m)`<br>ax ≡ b (mod m) の全解 {x0, period}（x = x0 + k·period）を返す（無ければ nullopt）。m > 0。O(log U)
+- `template <typename R0 = void, typename A, typename B, typename C, typename D> detail::select_t<R0, A, B, C, D> count_congruent(const A& L, const B& R, const C& r, const D& m)`<br>閉区間 [L, R] で x ≡ r (mod m) となる x の個数を返す（m > 0、L > R は 0）。O(1)
+- `template <typename R = void, typename A, typename B, typename C, typename X1, typename X2, typename Y1, typename Y2> detail::select_t<R, A, B, C, X1, X2, Y1, Y2> count_diophantine(const A& a, const B& b, const C& c, const X1& xl, const X2& xr, const Y1& yl, const Y2& yr)`<br>ax + by = c を満たす整数点 (x, y) を [xl, xr] × [yl, yr] で数える（係数は負や 0 も可）。O(log U)
+- `template <typename R = void, typename A, typename E, typename B = long long> detail::select_t<R, A, B> pow_mod(const A& a, const E& e, const B& m = 998244353)`<br>a^e mod m の最小非負剰余を返す（e ≥ 0、m > 0、省略時 998244353。0^0 = 1 mod m）。O(log(e + 2)) 回の剰余乗算
+- `template <typename R = void, typename A, typename B, typename C> std::optional<LinearSolution<detail::select_t<R, A, B, C>>> linear_diophantine(const A& a, const B& b, const C& c)`<br>ax + by = c（a, b > 0）の一般解 {x0, y0, dx, dy}（0 ≤ x0 < dx）を返す（無ければ nullopt）。O(log U)
+- `template <typename R = void, typename A = detail::elem_default_t<R>, typename B = A> std::optional<std::pair<detail::select_t<R, A, B>, detail::select_t<R, A, B>>> crt(const std::vector<A>& r, const std::vector<B>& m)`<br>x ≡ r[i] (mod m[i]) をまとめた {x, lcm}（0 ≤ x < lcm）を返す（矛盾なら nullopt、空は {0, 1}）。法は互いに素でなくてよい。O(q log U)
+
+## math/euclid_bigint.hpp
+
+INT-16〜24・INT-01・02・07〜09 の多倍長版：math/euclid.hpp の関数を BigInt でも使えるようにする。
+
+```cpp
+#include "math/euclid_bigint.hpp"
+```
+
+（直接使う宣言なし。ほかのヘッダが内部で使う）
 
 ## math/fps.hpp
 

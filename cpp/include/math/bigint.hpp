@@ -3,10 +3,12 @@
 
 // INT-14 BigInt（符号付き多倍長整数）
 //
-// - BigInt(long long)（暗黙変換）、explicit BigInt(std::string)。文字列は省略可能な符号 + 1 桁以上の数字、
+// - 整数型（int・long long・unsigned long long・__int128・unsigned __int128 など。bool は除く）から暗黙変換、
+//   explicit BigInt(std::string)。文字列は省略可能な符号 + 1 桁以上の数字、
 //   先頭ゼロ可。不正な文字列は assert。出力では余分なゼロと正符号を消す。-0 は 0。
 // - 比較、単項 +/-、+ - * / % と複合代入。除算は非零の除数で商を 0 方向へ丸め、余りは被除数の符号
 //   （-7 / 3 = -2、-7 % 3 = -1）。自己代入（a += a など）可。
+// - divmod(a, b)  商と余り {q, r}（/ と % と同じ規則）を 1 回の除算で返す
 // - to_string()、std::ostream <<、std::istream >>（空白区切りの 1 語）、is_zero()、sign()、abs()
 // 絶対値を 10^9 進で下位から格納。n, m をブロック数として、変換・比較・加減算は O(n + m)、
 // 乗算は筆算 O(nm)、両方が 64 ブロック以上なら Karatsuba O(n^1.59)（切替点は実測）。除算は Knuth の算法 D で O(m (n - m + 1))。
@@ -18,10 +20,19 @@
 #include <istream>
 #include <ostream>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
 namespace amentorimaru {
+
+namespace bigint_detail {
+template <typename I>
+inline constexpr bool int_v = (std::is_integral_v<I> && !std::is_same_v<I, bool>) || std::is_same_v<I, __int128> ||
+                              std::is_same_v<I, unsigned __int128>;
+template <typename I>
+inline constexpr bool signed_v = std::is_same_v<I, __int128> || (std::is_integral_v<I> && std::is_signed_v<I>);
+}  // namespace bigint_detail
 
 /// 符号付き多倍長整数（10^9 進）
 struct BigInt {
@@ -258,16 +269,20 @@ struct BigInt {
 
  public:
   BigInt() = default;
-  /// long long から作る（暗黙変換）。O(1)
-  BigInt(long long v) {  // NOLINT: 暗黙変換を許す
-    neg = v < 0;
-    u64 m = neg ? u64(0) - static_cast<u64>(v) : static_cast<u64>(v);
+  /// 整数型（128 bit まで、bool は除く）から作る（暗黙変換。long long を経由しない）。O(1)
+  template <typename I, std::enable_if_t<bigint_detail::int_v<I>, int> = 0>
+  BigInt(I v) {  // NOLINT: 暗黙変換を許す
+    using U = unsigned __int128;
+    U m = static_cast<U>(v);
+    if constexpr (bigint_detail::signed_v<I>) {
+      neg = v < 0;
+      if (neg) m = U(0) - m;  // 符号拡張した 2 の補数から絶対値（最小値でもあふれない）
+    }
     while (m) {
       d.push_back(static_cast<u32>(m % BASE));
       m /= BASE;
     }
   }
-  BigInt(int v) : BigInt(static_cast<long long>(v)) {}
   /// 十進文字列（符号可、先頭ゼロ可）から作る。O(桁数)
   explicit BigInt(const std::string& s) {
     std::size_t p = 0;
@@ -346,6 +361,13 @@ struct BigInt {
     Mag q, r;
     divmod_mag(a.d, b.d, q, r);
     return make(a.neg, std::move(r));
+  }
+  /// 商と余り {a / b, a % b}（0 方向へ丸め、余りは被除数の符号）を 1 回の除算で返す。O(m(n − m + 1))
+  friend std::pair<BigInt, BigInt> divmod(const BigInt& a, const BigInt& b) {
+    assert(!b.is_zero());
+    Mag q, r;
+    divmod_mag(a.d, b.d, q, r);
+    return {make(a.neg != b.neg, std::move(q)), make(a.neg, std::move(r))};
   }
 
   BigInt& operator+=(const BigInt& b) { return *this = *this + b; }

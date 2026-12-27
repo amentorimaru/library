@@ -4,6 +4,7 @@
 // INT-01 符号付き floor_div・ceil_div / INT-02 非負剰余 / INT-03 飽和加算・乗算 / INT-04 整数平方根
 // INT-05 整数 k 乗根 / INT-06 べき乗と上限判定 / INT-07 拡張 gcd / INT-08 一次不定方程式 / INT-09 CRT
 // INT-10 floor_sum / INT-11 商が一定の区間列挙 / INT-12 進数変換 / INT-13 有理数 / INT-15 Stern-Brocot 木
+// 負数・型推論・BigInt に対応した gcd・lcm・ext_gcd・商余り・合同式などは math/euclid.hpp（名前空間 amentorimaru::euclid）
 //
 // - floor_div(a, b) = ⌊a/b⌋、ceil_div(a, b) = ⌈a/b⌉。b != 0。結果が型に収まること（MIN / -1 は不可）
 //   例 floor_div(-7, 2) = -4、ceil_div(-7, 2) = -3、floor_div(7, -2) = -4
