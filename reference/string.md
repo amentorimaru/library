@@ -23,12 +23,14 @@ INDEX-02 Aho-Corasick
 
 ## string/rolling_hash.hpp
 
-STR-12 Rolling Hash / STR-13 二次元 Rolling Hash
+STR-12 Rolling Hash / STR-13 二次元 Rolling Hash / STR-12b 末尾の追加・削除と回文判定ができる Rolling Hash
 
 ```cpp
 #include "string/rolling_hash.hpp"
 ```
 
+- `bool is_primitive_root(std::uint64_t b)`<br>b が法 2^61 − 1 の原始根か（2^61 − 2 = 2·3²·5²·7·11·13·31·41·61·151·331·1321）。O(log)
+- `std::uint64_t rolling_hash_base()`<br>RollingHash・DynamicRollingHash で共有する既定の基数（実行ごとの乱数の原始根）を返す。O(1)
 - **RollingHash**　`struct RollingHash`<br>Rolling Hash（法 2^61 − 1）
   - `template <typename S> explicit RollingHash(const S& s, std::uint64_t base_ = 0)`<br>文字列か整数列 s から作る（別の文字列と比べるときは base を共有する）。O(n)
   - `int size() const`<br>長さを返す。O(1)
@@ -38,6 +40,19 @@ STR-12 Rolling Hash / STR-13 二次元 Rolling Hash
 - **RollingHash2D**　`struct RollingHash2D`<br>二次元 Rolling Hash
   - `template <typename G> explicit RollingHash2D(const G& g, std::uint64_t br_ = 0, std::uint64_t bc_ = 0)`<br>盤面 g から作る。O(HW)
   - `std::uint64_t get(int r0, int c0, int r1, int c1) const`<br>矩形 [r0, r1) × [c0, c1) のハッシュを返す。O(1)
+- **DynamicRollingHash**　`struct DynamicRollingHash`<br>末尾の追加・削除ができ、区間の回文判定もできる Rolling Hash
+  - `explicit DynamicRollingHash(std::uint64_t base_ = 0)`<br>空の列で作る（別の列と比べるときは base を共有する）。O(1)
+  - `template <typename S, typename = decltype(std::declval<const S&>().size())> explicit DynamicRollingHash(const S& s, std::uint64_t base_ = 0)`<br>文字列か整数列 s で作る。O(n)
+  - `void reserve(std::size_t n)`<br>長さ n までの領域を確保する。O(n)
+  - `int size() const`<br>長さを返す。O(1)
+  - `template <typename C> void push_back(const C& c0)`<br>末尾に c を加える。償却 O(1)
+  - `void pop_back()`<br>末尾を削除する（空でないこと）。O(1)
+  - `std::uint64_t hash() const`<br>全体のハッシュを返す。O(1)
+  - `std::uint64_t get(int l, int r) const`<br>[l, r) のハッシュ（同じ基数の RollingHash::get と同じ値）を返す。O(1)
+  - `bool same(int l1, int r1, int l2, int r2) const`<br>同じ長さの 2 区間のハッシュが一致するか。O(1)
+  - `bool is_palindrome(int l, int r) const`<br>[l, r) が回文か（前から読んだハッシュと後ろから読んだハッシュを比べる）。O(1)
+  - `bool is_palindrome() const`<br>全体が回文か。O(1)
+  - `int lcp(int i, int j) const`<br>s[i..] と s[j..] の最長共通接頭辞長を返す。O(log n)
 
 ## string/string.hpp
 

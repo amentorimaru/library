@@ -155,6 +155,52 @@ int main() {
     A::RollingHash h(big);
     assert(h.same(0, 100000, 100000, 200000) && !h.same(0, 3, 1, 3));
   }
+  // STR-12：基数は原始根
+  {
+    assert(A::is_primitive_root(37) && A::is_primitive_root(43) && !A::is_primitive_root(2) && !A::is_primitive_root(26));
+    assert(!A::is_primitive_root(0) && !A::is_primitive_root(1) && !A::is_primitive_root((1ULL << 61) - 2));
+    assert(A::is_primitive_root(A::rolling_hash_base()) && A::rolling_hash_base() > 37);
+    assert(A::RollingHash::default_base() == A::rolling_hash_base() && A::is_primitive_root(A::RollingHash2D::row_base()));
+  }
+  // STR-12b：末尾の追加・削除を乱択で、毎回作り直した RollingHash と素朴な回文判定と比べる
+  for (int it = 0; it < 300; it++) {
+    A::DynamicRollingHash dh;
+    std::string s;
+    for (int q = 0; q < 60; q++) {
+      if (!s.empty() && mt() % 3 == 0) {
+        dh.pop_back(), s.pop_back();
+      } else {
+        char c = static_cast<char>('a' + mt() % 2);
+        dh.push_back(c), s.push_back(c);
+      }
+      assert(dh.size() == static_cast<int>(s.size()));
+      A::RollingHash rh(s);
+      const int n = static_cast<int>(s.size());
+      assert(dh.hash() == rh.get(0, n));
+      for (int k = 0; k < 6; k++) {
+        int l = rnd(0, n), r = rnd(l, n);
+        assert(dh.get(l, r) == rh.get(l, r));
+        bool pal = true;
+        for (int i = l, j = r - 1; i < j; i++, j--) pal &= s[z(i)] == s[z(j)];
+        assert(dh.is_palindrome(l, r) == pal);
+        int l2 = rnd(0, n), len = rnd(0, std::min(n - l, n - l2));
+        assert(dh.same(l, l + len, l2, l2 + len) == (s.substr(z(l), z(len)) == s.substr(z(l2), z(len))));
+        int lc = 0;
+        while (l + lc < n && l2 + lc < n && s[z(l + lc)] == s[z(l2 + lc)]) lc++;
+        assert(dh.lcp(l, l2) == lc);
+      }
+      assert(dh.is_palindrome() == std::equal(s.begin(), s.end(), s.rbegin()));
+    }
+  }
+  {  // 文字列・整数列から作る（値 0 と負の値も区別する）
+    A::DynamicRollingHash a(std::string("abcba")), b(std::vector<int>{0, -1, 0});
+    assert(a.is_palindrome() && !a.is_palindrome(0, 2) && a.is_palindrome(1, 4) && b.is_palindrome());
+    A::DynamicRollingHash c(std::vector<int>{0, 0}), d(std::vector<int>{0});
+    assert(c.hash() != d.hash());
+    A::DynamicRollingHash e(a.base);
+    for (char ch : std::string("bcb")) e.push_back(ch);
+    assert(e.hash() == a.get(1, 4));
+  }
   // STR-13
   for (int it = 0; it < 200; it++) {
     int H = rnd(1, 5), W = rnd(1, 5);
